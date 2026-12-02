@@ -25,10 +25,18 @@ balances, settlement suggestions and payments between members.
 ## Repository structure
 
 ```
+app/                  Flask application (blueprints: main, auth, admin)
+  templates/          Jinja2 templates
+  db.py               psycopg2 connection and raw SQL helpers
 docs/                 milestone reports and the ER diagram
+scripts/              generators for sample data
 sql/
   schema.sql          builds the whole database in dependency order
-  schema/             one file per member, run in numeric order
+  schema/             CREATE TABLE files, one per member
+  data/               sample data, one file per member, loaded in numeric order
+  crud/               raw SQL CRUD demos, one file per member (rolled back at the end)
+  queries/            complex queries planned in Milestone 2
+run.py                starts the Flask development server
 ```
 
 ## Creating the database
@@ -44,3 +52,42 @@ sql/
    ```
    The script first drops existing tables, so it can be run again at any time.
    It creates 15 tables and 33 foreign keys.
+
+## Loading sample data
+
+Load the data files in numeric order, after `sql/schema.sql`:
+```
+psql -U postgres -d team_dynamix -f sql/data/01_kivanc_users_and_reference.sql
+psql -U postgres -d team_dynamix -f sql/data/02_...sql
+psql -U postgres -d team_dynamix -f sql/data/03_furkan_activities_reservations.sql
+```
+`01` creates 10 currencies, 10 expense categories, 12 activity types and 80 users.
+User IDs: 1-2 admins, 3 demo user, 4-76 active users, 77-80 deactivated
+(do not use 77-80 as trip creators or members).
+
+Demo logins:
+
+| E-mail | Password | Role |
+| --- | --- | --- |
+| admin@teamdynamix.test | Admin123! | admin |
+| demo@teamdynamix.test | Demo123! | user |
+| any other seeded user | Password123! | user |
+
+## Running the Flask application
+
+1. Create a virtual environment and install the packages:
+   ```
+   python -m venv venv
+   venv\Scripts\activate          (Windows)   or   source venv/bin/activate
+   pip install -r requirements.txt
+   ```
+2. Copy `.env.example` to `.env` and write your own PostgreSQL password in it.
+   `.env` is in `.gitignore`, so it is never committed.
+3. Start the server and open http://127.0.0.1:5000
+   ```
+   python run.py
+   ```
+   The home page runs raw SQL against the database and lists the currencies.
+   `/auth/register` and `/auth/login` create and check users; `/admin` is only
+   open to admin accounts.
+
