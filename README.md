@@ -58,7 +58,7 @@ run.py                starts the Flask development server
 Load the data files in numeric order, after `sql/schema.sql`:
 ```
 psql -U postgres -d team_dynamix -f sql/data/01_kivanc_users_and_reference.sql
-psql -U postgres -d team_dynamix -f sql/data/02_...sql
+psql -U postgres -d team_dynamix -f sql/data/02_burak_trips.sql
 psql -U postgres -d team_dynamix -f sql/data/03_furkan_activities_reservations.sql
 ```
 `01` creates 10 currencies, 10 expense categories, 12 activity types and 80 users.
