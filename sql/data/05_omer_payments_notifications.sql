@@ -185,7 +185,7 @@ events (user_id, trip_id, notif_type, message, is_read, created_at) AS (
     -- edited expenses
     SELECT m.user_id, e.trip_id, 'expense_changed',
            LEFT(u.full_name || ' changed the expense "' || e.description || '".', 255),
-           FALSE, e.updated_at
+           FALSE, LEAST(e.updated_at, e.expense_date + TIME '22:30')
     FROM expenses e
     JOIN recent_trips t ON t.trip_id = e.trip_id
     JOIN users u ON u.user_id = e.created_by
