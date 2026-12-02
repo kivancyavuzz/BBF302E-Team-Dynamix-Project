@@ -53,13 +53,16 @@ FROM trip_members m
 JOIN users u ON u.user_id = m.user_id
 WHERE m.trip_id = :trip_id;
 
--- payer: the member with the lowest balance; amount: what they owe
--- (50.00 if nobody owes anything yet, e.g. before the expense data is loaded).
-SELECT user_id AS payer_id,
-       CASE WHEN balance <= -1 THEN -balance ELSE 50.00 END AS full_amount
-FROM demo_balances
-WHERE user_id <> :receiver_id
-ORDER BY balance, user_id
+-- payer: the member with the lowest balance; amount: what the payer owes,
+-- but not more than the demo account gets back (50.00 if there is no such
+-- debt yet, e.g. before the expense data is loaded).
+SELECT p.user_id AS payer_id,
+       CASE WHEN p.balance <= -1 AND r.balance >= 1 THEN LEAST(-p.balance, r.balance)
+            ELSE 50.00 END AS full_amount
+FROM demo_balances p
+JOIN demo_balances r ON r.user_id = :receiver_id
+WHERE p.user_id <> :receiver_id
+ORDER BY p.balance, p.user_id
 LIMIT 1 \gset
 SELECT ROUND(:full_amount * 0.9, 2) AS typo_amount \gset
 SELECT MIN(user_id) AS outsider_id FROM users u
@@ -210,8 +213,8 @@ UPDATE payments SET status = 'done' WHERE payment_id = :new_payment_id;
 ROLLBACK TO SAVEPOINT bad_status;
 \set ON_ERROR_STOP on
 
--- Balances after: only the confirmed payment moved them (the payer's debt
--- is paid back); the rejected TRY payment did not change anything.
+-- Balances after: only the confirmed payment moved them (one of the two is
+-- now settled); the rejected TRY payment did not change anything.
 SELECT user_id, full_name, balance AS balance_after
 FROM demo_balances WHERE user_id IN (:payer_id, :receiver_id) ORDER BY balance;
 
@@ -232,24 +235,19 @@ RETURNING payment_id, amount, status;
 
 -- DELETE of a trip that has payments is refused by ON DELETE RESTRICT on
 -- payments.trip_id: a trip with money history is archived, not deleted (FR-07).
--- The demo uses an upcoming trip of the demo account without expenses, so the
--- error comes from payments and not from expenses (also RESTRICT).
-SELECT t.trip_id AS empty_trip_id,
-       (SELECT MIN(m2.user_id) FROM trip_members m2
-        WHERE m2.trip_id = t.trip_id AND m2.user_id <> :receiver_id) AS empty_trip_member
-FROM trips t
-JOIN trip_members m ON m.trip_id = t.trip_id AND m.user_id = :receiver_id
-WHERE NOT EXISTS (SELECT 1 FROM expenses e WHERE e.trip_id = t.trip_id)
-  AND (SELECT COUNT(*) FROM trip_members m2 WHERE m2.trip_id = t.trip_id) > 1
-ORDER BY t.start_date DESC
-LIMIT 1 \gset
+-- A new trip without expenses is used, so the error comes from payments and
+-- not from expenses (also RESTRICT); the savepoint removes it again.
 \set ON_ERROR_STOP off
 SAVEPOINT delete_trip;
+INSERT INTO trips (name, start_date, end_date, base_currency, created_by)
+VALUES ('Payment demo trip', CURRENT_DATE + 30, CURRENT_DATE + 33, :'base_currency', :receiver_id)
+RETURNING trip_id AS empty_trip_id \gset
+INSERT INTO trip_members (trip_id, user_id, member_role)
+VALUES (:empty_trip_id, :receiver_id, 'organizer'), (:empty_trip_id, :payer_id, 'member');
 INSERT INTO payments (trip_id, payer_id, receiver_id, amount, currency_code,
                       exchange_rate, payment_date, method, status, responded_at)
-SELECT trip_id, :empty_trip_member, :receiver_id, 40.00, base_currency, 1,
-       CURRENT_DATE, 'cash', 'confirmed', CURRENT_TIMESTAMP
-FROM trips WHERE trip_id = :empty_trip_id;
+VALUES (:empty_trip_id, :payer_id, :receiver_id, 40.00, :'base_currency', 1,
+        CURRENT_DATE, 'cash', 'confirmed', CURRENT_TIMESTAMP);
 DELETE FROM trips WHERE trip_id = :empty_trip_id;
 ROLLBACK TO SAVEPOINT delete_trip;
 \set ON_ERROR_STOP on
