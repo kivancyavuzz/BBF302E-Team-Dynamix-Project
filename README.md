@@ -60,7 +60,11 @@ Load the data files in numeric order, after `sql/schema.sql`:
 psql -U postgres -d team_dynamix -f sql/data/01_kivanc_users_and_reference.sql
 psql -U postgres -d team_dynamix -f sql/data/02_burak_trips.sql
 psql -U postgres -d team_dynamix -f sql/data/03_furkan_activities_reservations.sql
+psql -U postgres -d team_dynamix -f sql/data/05_omer_payments_notifications.sql
 ```
+`05` needs the expense data (`04`) to be loaded first: its payments settle the
+balances that the expenses create, and it stops with a message if there are no expenses.
+
 `01` creates 10 currencies, 10 expense categories, 12 activity types and 80 users.
 User IDs: 1-2 admins, 3 demo user, 4-76 active users, 77-80 deactivated
 (do not use 77-80 as trip creators or members).
