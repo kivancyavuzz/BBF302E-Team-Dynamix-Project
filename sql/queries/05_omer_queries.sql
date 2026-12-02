@@ -1,10 +1,8 @@
 -- Team Dynamix - BBF 302E
 -- Owner: Ömer Faruk Güveloğlu
--- Complex queries for payments, balances and notifications:
---   1. member balances of a trip
---   2. settlement suggestions: who pays whom, with the fewest payments
---   3. a user's balances across all trips
---   4. payments waiting too long for confirmation (reminder notifications)
+-- Complex queries planned in Milestone 2 (Section 9): Q-01, Q-02
+-- plus a user's balances across all trips and the payments waiting too long
+-- for confirmation (reminder notifications).
 --
 -- Run: psql -U postgres -d team_dynamix -f sql/queries/05_omer_queries.sql
 -- In Flask, :trip_id / :user_id become psycopg2 %s placeholders.
@@ -45,12 +43,12 @@ LIMIT 1 \gset
 \echo 'user_id =' :user_id ', trip_id =' :trip_id
 
 -- ---------------------------------------------------------------------
--- 1. Member balances of a trip
+-- Q-01  Member balances of a trip
 -- Four derived tables, each GROUP BY member: paid expenses, own shares,
 -- confirmed payments sent and received. LEFT JOINs from trip_members keep
 -- members who have none of them (0). CASE turns the sign into a label.
 -- ---------------------------------------------------------------------
-\echo '\n1. Member balances of the trip'
+\echo '\nQ-01 Member balances of the trip'
 SELECT u.full_name,
        m.member_role,
        ROUND(COALESCE(paid.amount, 0), 2)     AS paid,
@@ -87,14 +85,14 @@ WHERE m.trip_id = :trip_id
 ORDER BY balance DESC, u.full_name;
 
 -- ---------------------------------------------------------------------
--- 2. Settlement suggestions: who should pay whom
+-- Q-02  Settlement suggestions: who should pay whom
 -- CTEs compute the balances; window functions (SUM ... OVER) line the
 -- debtors and the creditors up on a number line by cumulative amount.
 -- A self-join on overlapping intervals pairs them: the overlap is the
 -- amount to pay. This needs at most (members - 1) payments.
 -- A LEFT JOIN shows what the payer has already sent and is still pending.
 -- ---------------------------------------------------------------------
-\echo '\n2. Settlement suggestions'
+\echo '\nQ-02 Settlement suggestions'
 WITH balances AS (
     SELECT m.user_id,
            COALESCE((SELECT SUM(e.amount * e.exchange_rate) FROM expenses e
@@ -145,12 +143,12 @@ WHERE LEAST(d.cum_end, c.cum_end) - GREATEST(d.cum_end - d.amount, c.cum_end - c
 ORDER BY amount DESC;
 
 -- ---------------------------------------------------------------------
--- 3. A user's balances across all trips ("my money" page)
+-- A user's balances across all trips ("my money" page)
 -- Correlated subqueries per trip; HAVING keeps only trips that are not
 -- settled; a window function adds the user's total over all trips in TRY
 -- (each trip's balance converted with the base currency's rate_to_try).
 -- ---------------------------------------------------------------------
-\echo '\n3. Open balances of the user in all trips'
+\echo '\nOpen balances of the user in all trips'
 SELECT t.name AS trip,
        t.status,
        ROUND(SUM(b.net), 2)                                  AS balance,
@@ -184,13 +182,13 @@ HAVING ABS(SUM(b.net)) >= 0.01
 ORDER BY t.start_date;
 
 -- ---------------------------------------------------------------------
--- 4. Payments waiting more than 3 days for confirmation
+-- Payments waiting more than 3 days for confirmation
 -- JOINs with the payer, the receiver and the trip; date arithmetic for
 -- the waiting time; a window function counts the receiver's waiting payments;
 -- NOT EXISTS skips receivers who were already reminded about the trip in the
 -- last day. Flask turns each row into a reminder notification.
 -- ---------------------------------------------------------------------
-\echo '\n4. Payments waiting more than 3 days for confirmation'
+\echo '\nPayments waiting more than 3 days for confirmation'
 SELECT p.payment_id,
        t.name                                    AS trip,
        payer.full_name                           AS payer,
