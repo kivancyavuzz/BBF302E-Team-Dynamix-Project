@@ -60,6 +60,7 @@ Load the data files in numeric order, after `sql/schema.sql`:
 psql -U postgres -d team_dynamix -f sql/data/01_kivanc_users_and_reference.sql
 psql -U postgres -d team_dynamix -f sql/data/02_burak_trips.sql
 psql -U postgres -d team_dynamix -f sql/data/03_furkan_activities_reservations.sql
+psql -U postgres -d team_dynamix -f sql/data/04_rabia_expenses.sql
 psql -U postgres -d team_dynamix -f sql/data/05_omer_payments_notifications.sql
 ```
 `05` needs the expense data (`04`) to be loaded first: its payments settle the
