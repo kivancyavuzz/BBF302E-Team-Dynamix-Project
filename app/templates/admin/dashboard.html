@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Admin panel</h1>
+
+<div class="row g-3 mb-4">
+  <div class="col"><div class="card card-body"><div class="text-muted">Active users</div><div class="h4 mb-0">{{ overview.active_users }}</div></div></div>
+  <div class="col"><div class="card card-body"><div class="text-muted">Deactivated users</div><div class="h4 mb-0">{{ overview.deactivated_users }}</div></div></div>
+  <div class="col"><div class="card card-body"><div class="text-muted">Trips</div><div class="h4 mb-0">{{ overview.trips }}</div></div></div>
+</div>
+
+<h2 class="h5">Active users without any trip or pending invitation (Q-11)</h2>
+<table class="table table-sm table-striped bg-white">
+  <thead><tr><th>ID</th><th>Name</th><th>E-mail</th><th>Registered</th></tr></thead>
+  <tbody>
+  {% for u in unused_accounts %}
+    <tr><td>{{ u.user_id }}</td><td>{{ u.full_name }}</td><td>{{ u.email }}</td><td>{{ u.registered_on }}</td></tr>
+  {% else %}
+    <tr><td colspan="4">Every active user is in a trip or has a pending invitation.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

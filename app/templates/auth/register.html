@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% macro field(name, label, type="text") %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ name }}">{{ label }}</label>
+    <input class="form-control {% if errors[name] %}is-invalid{% endif %}" type="{{ type }}"
+           id="{{ name }}" name="{{ name }}"
+           value="{% if type != 'password' %}{{ form.get(name, '') }}{% endif %}" required>
+    {% if errors[name] %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
+  </div>
+{% endmacro %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-5">
+    <h1 class="h4 mb-3">Create an account</h1>
+    <form method="post" class="card card-body" novalidate>
+      {{ field("full_name", "Full name") }}
+      {{ field("email", "E-mail", "email") }}
+      {{ field("password", "Password (at least 8 characters)", "password") }}
+      {{ field("confirm", "Repeat password", "password") }}
+      <button class="btn btn-primary" type="submit">Register</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

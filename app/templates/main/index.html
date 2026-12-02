@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Group Travel Expense &amp; Activity Planner</h1>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <h2 class="h5">Database connection</h2>
+    <p class="mb-0">
+      Connected to <strong>{{ db_info.name }}</strong> on PostgreSQL {{ db_info.version }}:
+      {{ db_info.users }} users, {{ db_info.trips }} trips, {{ db_info.activities }} activities.
+    </p>
+  </div>
+</div>
+
+<h2 class="h5">Currencies</h2>
+<table class="table table-sm table-striped bg-white">
+  <thead><tr><th>Code</th><th>Name</th><th>Symbol</th><th class="text-end">Rate to TRY</th><th>Updated</th></tr></thead>
+  <tbody>
+  {% for c in currencies %}
+    <tr>
+      <td>{{ c.currency_code }}</td><td>{{ c.name }}</td><td>{{ c.symbol }}</td>
+      <td class="text-end">{{ c.rate_to_try }}</td><td>{{ c.updated_at.strftime('%Y-%m-%d') }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">No currencies yet. Load sql/data/01_kivanc_users_and_reference.sql.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

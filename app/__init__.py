@@ -1,0 +1,29 @@
+"""Flask application factory for Team Dynamix.
+
+Every module talks to PostgreSQL through app/db.py with raw, parameterized
+SQL (psycopg2). No ORM is used.
+"""
+
+from flask import Flask
+
+from .config import Config
+from . import db
+
+
+def create_app(config_class=Config):
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+
+    db.init_app(app)
+
+    # One blueprint per module (NFR-08). Teammates add theirs here,
+    # e.g. trips, activities, expenses, payments.
+    from .main.routes import bp as main_bp
+    from .auth.routes import bp as auth_bp
+    from .admin.routes import bp as admin_bp
+
+    app.register_blueprint(main_bp)
+    app.register_blueprint(auth_bp, url_prefix="/auth")
+    app.register_blueprint(admin_bp, url_prefix="/admin")
+
+    return app
