@@ -28,6 +28,13 @@ OUTPUT = os.path.join("sql", "data", "01_kivanc_users_and_reference.sql")
 USER_COUNT = 80
 DEACTIVATED_IDS = range(77, 81)
 
+# Generated names that are replaced before use, so the sample data does not
+# contain surnames associated with public or political figures.
+NAME_REPLACEMENTS = {
+    "Fatinur Öcalan": "Fatinur Yılmaz",
+    "Erseç Öcalan": "Erseç Çelik",
+}
+
 # Demo logins. Everyone else gets DEFAULT_PASSWORD.
 ADMIN_PASSWORD = "Admin123!"
 DEMO_PASSWORD = "Demo123!"
@@ -121,6 +128,7 @@ def build_users():
         else:
             fake = fake_tr if rng.random() < 0.7 else fake_en
             name = f"{fake.first_name()} {fake.last_name()}"
+            name = NAME_REPLACEMENTS.get(name, name)
             base = ascii_slug(name.replace(" ", "."))
             email = f"{base}@example.com"
             n = 2
