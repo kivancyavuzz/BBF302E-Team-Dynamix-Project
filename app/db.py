@@ -5,6 +5,8 @@ request ends. Values are always passed as parameters (%s placeholders),
 never concatenated into the SQL text (NFR-03).
 """
 
+from contextlib import contextmanager
+
 import psycopg2
 import psycopg2.extras
 from flask import current_app, g
@@ -54,6 +56,25 @@ def execute(sql, params=(), returning=False):
             row = cur.fetchone() if returning else None
         conn.commit()
         return row
+    except Exception:
+        conn.rollback()
+        raise
+
+
+@contextmanager
+def transaction():
+    """Run several statements as one transaction.
+
+    Yields a cursor that returns rows as dicts. Everything commits together
+    when the block ends and rolls back together if any statement or check in
+    the block raises, so a multi-step change (e.g. a trip and its organizer)
+    is never half-written.
+    """
+    conn = get_db()
+    try:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            yield cur
+        conn.commit()
     except Exception:
         conn.rollback()
         raise
