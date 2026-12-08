@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "trips/_macros.html" import input %}
+{% block title %}{{ 'Edit trip' if trip else 'New trip' }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+        {% if trip %}<li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">{{ trip.name }}</a></li>{% endif %}
+        <li class="breadcrumb-item active" aria-current="page">{{ 'Edit' if trip else 'New trip' }}</li>
+      </ol>
+    </nav>
+    <h1 class="h3 mb-3">{{ 'Edit trip' if trip else 'Plan a new trip' }}</h1>
+    <form method="post" class="card card-body" novalidate>
+      {{ input("name", "Trip name", form, errors, attrs='maxlength="100" placeholder="e.g. Tokyo & Kyoto Discovery"') }}
+      <div class="mb-3">
+        <label class="form-label" for="description">Description <span class="text-muted small">(optional)</span></label>
+        <textarea class="form-control" id="description" name="description" rows="2">{{ form.get('description', '') }}</textarea>
+      </div>
+      <div class="row">
+        <div class="col-sm-6">{{ input("start_date", "Start date", form, errors, type="date") }}</div>
+        <div class="col-sm-6">{{ input("end_date", "End date", form, errors, type="date") }}</div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="base_currency">Base currency</label>
+        <select class="form-select {% if errors.base_currency %}is-invalid{% endif %}" id="base_currency" name="base_currency">
+          {% for c in currencies %}
+            <option value="{{ c.currency_code }}" {% if form.get('base_currency') == c.currency_code %}selected{% endif %}>{{ c.currency_code }} · {{ c.name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.base_currency %}<div class="invalid-feedback">{{ errors.base_currency }}</div>{% endif %}
+        <div class="form-text">Balances and totals of the trip are shown in this currency.</div>
+      </div>
+      {% if not trip %}<p class="text-muted small">You become the trip's first organizer.</p>{% endif %}
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary" type="submit">{{ 'Save changes' if trip else 'Create trip' }}</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('trips.detail', trip_id=trip.trip_id) if trip else url_for('trips.index') }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

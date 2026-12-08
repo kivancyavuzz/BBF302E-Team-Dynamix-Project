@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "trips/_macros.html" import date_range %}
+{% block title %}Invitations{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Invitations</h1>
+{% set pending = invitations|selectattr('status', 'equalto', 'pending')|list %}
+{% set answered = invitations|rejectattr('status', 'equalto', 'pending')|list %}
+
+{% for i in pending %}
+<div class="card mb-3">
+  <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+      <h2 class="h5 mb-1">{{ i.trip_name }}</h2>
+      <div class="text-muted small">{{ date_range(i.start_date, i.end_date) }} · {{ i.route or 'route not planned yet' }} · {{ i.members }} member{{ 's' if i.members != 1 }}</div>
+      <div class="small mt-1">{{ i.inviter }} invited you on {{ i.sent_at.strftime('%d %b %Y, %H:%M') }}.</div>
+    </div>
+    <div class="d-flex gap-2">
+      {% if i.trip_status == 'active' %}
+      <form method="post" action="{{ url_for('trips.accept', invitation_id=i.invitation_id) }}">
+        <button class="btn btn-success" type="submit">Accept</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('trips.decline', invitation_id=i.invitation_id) }}">
+        <button class="btn btn-outline-secondary" type="submit">Decline</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="card card-body text-muted mb-4">No open invitations.</div>
+{% endfor %}
+
+{% if answered %}
+<h2 class="h5 mt-4">Earlier invitations</h2>
+<table class="table table-sm bg-white align-middle">
+  <thead><tr><th>Trip</th><th>From</th><th>Status</th><th>Answered</th></tr></thead>
+  <tbody>
+  {% for i in answered %}
+    {% set colors = {'accepted': 'success', 'declined': 'danger', 'cancelled': 'secondary'} %}
+    <tr>
+      <td>{% if i.status == 'accepted' %}<a href="{{ url_for('trips.detail', trip_id=i.trip_id) }}">{{ i.trip_name }}</a>{% else %}{{ i.trip_name }}{% endif %}</td>
+      <td>{{ i.inviter }}</td>
+      <td><span class="badge text-bg-{{ colors[i.status] }} text-capitalize">{{ i.status }}</span></td>
+      <td>{{ i.responded_at.strftime('%d %b %Y') if i.responded_at else '–' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

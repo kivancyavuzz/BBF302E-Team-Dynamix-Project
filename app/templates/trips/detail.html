@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% from "trips/_macros.html" import phase_badge, role_badge, date_range %}
+{% block title %}{{ trip.name }}{% endblock %}
+{% block content %}
+{% set organizer = trip.my_role == 'organizer' %}
+{% set active = trip.status == 'active' %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ trip.name }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+  <div>
+    <h1 class="h3 mb-1 d-flex align-items-center gap-2">{{ trip.name }} <span class="fs-6">{{ phase_badge(trip.phase) }}</span></h1>
+    <div class="text-muted">{{ date_range(trip.start_date, trip.end_date) }} · {{ trip.base_currency }} · you are {{ role_badge(trip.my_role) }}</div>
+    <div class="text-muted small mt-1">Local time of the trip: <strong>{{ trip.now_local.strftime('%a %d %b, %H:%M') }}</strong> ({{ trip.time_zone }})</div>
+  </div>
+  {% if organizer %}
+  <div class="d-flex flex-wrap gap-2">
+    {% if active %}
+      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('trips.edit', trip_id=trip.trip_id) }}">Edit trip</a>
+      <form method="post" action="{{ url_for('trips.archive', trip_id=trip.trip_id) }}" onsubmit="return confirm('Archive this trip? It will become read-only.');">
+        <button class="btn btn-outline-secondary btn-sm" type="submit">Archive</button>
+      </form>
+    {% endif %}
+    {% if not trip.has_money %}
+      <form method="post" action="{{ url_for('trips.delete', trip_id=trip.trip_id) }}" onsubmit="return confirm('Delete this trip with its stops, members and invitations? This cannot be undone.');">
+        <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+      </form>
+    {% else %}
+      <button class="btn btn-outline-danger btn-sm" type="button" disabled title="A trip with expenses or payments can only be archived (ON DELETE RESTRICT)">Delete</button>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if trip.description %}<p class="mb-3">{{ trip.description }}</p>{% endif %}
+{% if not active %}
+  <div class="alert alert-secondary py-2">Archived on {{ trip.archived_at.strftime('%d %b %Y') }}. The trip is read-only.</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted small">Members</div><div class="h5 mb-0">{{ members|length }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted small">Stops</div><div class="h5 mb-0">{{ stops|length }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted small">Activities</div><div class="h5 mb-0">{{ trip.activities }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted small">Spent</div><div class="h5 mb-0">{{ '{:,.2f}'.format(trip.total_spent) }} <span class="small text-muted">{{ trip.base_currency }}</span></div></div></div>
+</div>
+
+{# ---------------------------------------------------------------- route #}
+<section id="route" class="mb-4">
+  <h2 class="h5">Route</h2>
+  <div class="card">
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr>
+        <th class="ps-3">#</th><th>City</th><th>Dates</th><th class="text-end">Nights</th>
+        <th>Time zone</th><th>Local time now</th>{% if organizer and active %}<th class="text-end pe-3">Change</th>{% endif %}
+      </tr></thead>
+      <tbody>
+      {% for s in stops %}
+        <tr>
+          <td class="ps-3">{{ s.stop_order }}</td>
+          <td><strong>{{ s.city }}</strong> <span class="text-muted">{{ s.country }}</span></td>
+          <td class="text-nowrap">{{ s.arrival_date.strftime('%d %b') }} – {{ s.departure_date.strftime('%d %b') }}</td>
+          <td class="text-end">{{ s.nights }}</td>
+          <td class="small">{{ s.timezone }}</td>
+          <td class="text-nowrap">{{ s.local_time }}
+            {% if s.hours_from_istanbul %}<span class="text-muted small">({{ '%+g'|format(s.hours_from_istanbul) }} h from Istanbul)</span>{% endif %}
+          </td>
+          {% if organizer and active %}
+          <td class="text-end pe-3 text-nowrap">
+            <form class="d-inline" method="post" action="{{ url_for('trips.move_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}">
+              <input type="hidden" name="direction" value="up">
+              <button class="btn btn-link btn-sm px-1" type="submit" {% if loop.first %}disabled{% endif %} title="Move up">▲</button>
+            </form>
+            <form class="d-inline" method="post" action="{{ url_for('trips.move_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}">
+              <input type="hidden" name="direction" value="down">
+              <button class="btn btn-link btn-sm px-1" type="submit" {% if loop.last %}disabled{% endif %} title="Move down">▼</button>
+            </form>
+            <a class="btn btn-link btn-sm px-1" href="{{ url_for('trips.edit_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}">Edit</a>
+            <form class="d-inline" method="post" action="{{ url_for('trips.delete_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}" onsubmit="return confirm('Remove {{ s.city }} from the route?');">
+              <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Remove</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+      {% else %}
+        <tr><td class="ps-3 text-muted" colspan="7">No stops yet.{% if organizer and active %} Add the first city below.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if organizer and active %}
+    <form method="post" action="{{ url_for('trips.add_stop', trip_id=trip.trip_id) }}" class="card-body border-top bg-light" novalidate>
+      <div class="row g-2 align-items-start">
+        {% macro f(name, label, type="text", attrs="") %}
+          <label class="form-label small text-muted mb-1" for="stop_{{ name }}">{{ label }}</label>
+          <input class="form-control form-control-sm {% if stop_errors[name] %}is-invalid{% endif %}" type="{{ type }}"
+                 id="stop_{{ name }}" name="{{ name }}" value="{{ stop_form.get(name, '') }}" {{ attrs|safe }}>
+          {% if stop_errors[name] %}<div class="invalid-feedback">{{ stop_errors[name] }}</div>{% endif %}
+        {% endmacro %}
+        <div class="col-md-2">{{ f("city", "City", attrs='placeholder="e.g. Tokyo"') }}</div>
+        <div class="col-md-2">{{ f("country", "Country", attrs='placeholder="e.g. Japan"') }}</div>
+        <div class="col-md-3">{{ f("timezone", "Time zone", attrs='list="time-zones" placeholder="e.g. Asia/Tokyo"') }}</div>
+        <div class="col-md-2">{{ f("arrival_date", "Arrival", "date", 'min="' ~ trip.start_date ~ '" max="' ~ trip.end_date ~ '"') }}</div>
+        <div class="col-md-2">{{ f("departure_date", "Departure", "date", 'min="' ~ trip.start_date ~ '" max="' ~ trip.end_date ~ '"') }}</div>
+        <div class="col-md-1 d-grid"><label class="form-label small mb-1 invisible">Add</label><button class="btn btn-primary btn-sm" type="submit">Add</button></div>
+      </div>
+      <datalist id="time-zones">{% for z in time_zones %}<option value="{{ z.name }}">{% endfor %}</datalist>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+{# -------------------------------------------------------------- members #}
+<section id="members" class="mb-4">
+  <h2 class="h5">Members</h2>
+  <div class="card">
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr>
+        <th class="ps-3">Name</th><th>Role</th><th>Joined</th><th class="text-end">Balance ({{ trip.base_currency }})</th>
+        {% if organizer and active %}<th class="text-end pe-3">Change</th>{% endif %}
+      </tr></thead>
+      <tbody>
+      {% for m in members %}
+        <tr>
+          <td class="ps-3">{{ m.full_name }}{% if m.user_id == session.user_id %} <span class="text-muted small">(you)</span>{% endif %}<div class="text-muted small">{{ m.email }}</div></td>
+          <td>{{ role_badge(m.member_role) }}</td>
+          <td class="text-nowrap">{{ m.joined_at.strftime('%d %b %Y') }}</td>
+          <td class="text-end {% if m.balance < 0 %}text-danger{% elif m.balance > 0 %}text-success{% endif %}">{{ '{:+,.2f}'.format(m.balance) if m.balance else '0.00' }}</td>
+          {% if organizer and active %}
+          <td class="text-end pe-3 text-nowrap">
+            <form class="d-inline" method="post" action="{{ url_for('trips.change_role', trip_id=trip.trip_id, member_id=m.user_id) }}">
+              {% if m.member_role == 'member' %}
+                <input type="hidden" name="role" value="organizer">
+                <button class="btn btn-link btn-sm px-1" type="submit">Make organizer</button>
+              {% else %}
+                <input type="hidden" name="role" value="member">
+                <button class="btn btn-link btn-sm px-1" type="submit">Make member</button>
+              {% endif %}
+            </form>
+            {% if m.user_id != session.user_id %}
+            <form class="d-inline" method="post" action="{{ url_for('trips.remove_member', trip_id=trip.trip_id, member_id=m.user_id) }}" onsubmit="return confirm('Remove {{ m.full_name }} from the trip?');">
+              <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Remove</button>
+            </form>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if active %}
+    <div class="card-body border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <span class="small text-muted">
+        {% if i_am_sole %}You are the only organizer: make another member an organizer before you leave (Q-09).
+        {% else %}You can leave when your balance is 0.00.{% endif %}
+      </span>
+      <form method="post" action="{{ url_for('trips.leave', trip_id=trip.trip_id) }}" onsubmit="return confirm('Leave this trip?');">
+        <button class="btn btn-outline-danger btn-sm" type="submit" {% if i_am_sole %}disabled{% endif %}>Leave trip</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{# ---------------------------------------------------------- invitations #}
+{% if organizer %}
+<section id="invitations" class="mb-4">
+  <h2 class="h5">Invitations</h2>
+  <div class="card">
+    {% if active %}
+    <form method="post" action="{{ url_for('trips.invite', trip_id=trip.trip_id) }}" class="card-body border-bottom bg-light" novalidate>
+      <label class="form-label small text-muted mb-1" for="invite_email">Invite a registered user by e-mail</label>
+      <div class="input-group input-group-sm has-validation">
+        <input class="form-control {% if invite_error %}is-invalid{% endif %}" type="email" id="invite_email" name="email" value="{{ invite_email }}" placeholder="friend@example.com">
+        <button class="btn btn-primary" type="submit">Send invitation</button>
+        {% if invite_error %}<div class="invalid-feedback">{{ invite_error }}</div>{% endif %}
+      </div>
+    </form>
+    {% endif %}
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr><th class="ps-3">Invitee</th><th>Status</th><th>Sent by</th><th>Sent</th><th>Answered</th><th class="pe-3"></th></tr></thead>
+      <tbody>
+      {% for i in invitations %}
+        {% set colors = {'pending': 'warning', 'accepted': 'success', 'declined': 'danger', 'cancelled': 'secondary'} %}
+        <tr>
+          <td class="ps-3">{{ i.invitee }}<div class="text-muted small">{{ i.invitee_email }}</div></td>
+          <td><span class="badge text-bg-{{ colors[i.status] }} text-capitalize">{{ i.status }}</span></td>
+          <td>{{ i.inviter }}</td>
+          <td class="text-nowrap">{{ i.sent_at.strftime('%d %b %Y, %H:%M') }}</td>
+          <td class="text-nowrap">{{ i.responded_at.strftime('%d %b %Y, %H:%M') if i.responded_at else '–' }}</td>
+          <td class="text-end pe-3">
+            {% if i.status == 'pending' and active %}
+            <form method="post" action="{{ url_for('trips.cancel_invitation', trip_id=trip.trip_id, invitation_id=i.invitation_id) }}">
+              <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Cancel</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td class="ps-3 text-muted" colspan="6">No invitations yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<p class="text-muted small">Created by {{ trip.created_by_name }} on {{ trip.created_at.strftime('%d %b %Y') }}. Times are shown in Istanbul time.</p>
+{% endblock %}

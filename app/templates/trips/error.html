@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Not allowed' if code == 403 else 'Trip not found' }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <div class="card card-body text-center py-5">
+      {% if code == 403 %}
+        <h1 class="h4">Only organizers can do this</h1>
+        <p class="text-muted mb-4">Ask an organizer of the trip to make the change, or to make you an organizer.</p>
+      {% else %}
+        <h1 class="h4">Trip not found</h1>
+        <p class="text-muted mb-4">The trip does not exist, or you are not a member of it.</p>
+      {% endif %}
+      <div><a class="btn btn-primary" href="{{ url_for('trips.index') }}">Back to my trips</a></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

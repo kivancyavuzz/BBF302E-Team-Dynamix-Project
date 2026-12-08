@@ -1,0 +1,30 @@
+{% macro phase_badge(phase) -%}
+  {%- set colors = {'upcoming': 'primary', 'ongoing': 'success', 'past': 'secondary', 'archived': 'dark'} -%}
+  <span class="badge text-bg-{{ colors.get(phase, 'secondary') }} text-capitalize">{{ phase }}</span>
+{%- endmacro %}
+
+{% macro role_badge(role) -%}
+  {%- if role == 'organizer' -%}
+    <span class="badge rounded-pill text-bg-info">Organizer</span>
+  {%- else -%}
+    <span class="badge rounded-pill text-bg-light border">Member</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro date_range(start, end) -%}
+  {%- if start.year == end.year -%}
+    {{ start.strftime('%d %b') }} – {{ end.strftime('%d %b %Y') }}
+  {%- else -%}
+    {{ start.strftime('%d %b %Y') }} – {{ end.strftime('%d %b %Y') }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro input(name, label, form, errors, type="text", required=True, attrs="") %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ name }}">{{ label }}</label>
+    <input class="form-control {% if errors[name] %}is-invalid{% endif %}" type="{{ type }}"
+           id="{{ name }}" name="{{ name }}" value="{{ form.get(name, '') }}"
+           {% if required %}required{% endif %} {{ attrs|safe }}>
+    {% if errors[name] %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
+  </div>
+{% endmacro %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "trips/_macros.html" import input %}
+{% block title %}Edit stop{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">{{ trip.name }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Stop {{ stop.stop_order }}</li>
+      </ol>
+    </nav>
+    <h1 class="h3 mb-3">Edit stop {{ stop.stop_order }}</h1>
+    <form method="post" class="card card-body" novalidate>
+      <div class="row">
+        <div class="col-sm-6">{{ input("city", "City", form, errors, attrs='maxlength="100"') }}</div>
+        <div class="col-sm-6">{{ input("country", "Country", form, errors, attrs='maxlength="100"') }}</div>
+      </div>
+      {{ input("timezone", "Time zone", form, errors, attrs='list="time-zones"') }}
+      <datalist id="time-zones">{% for z in time_zones %}<option value="{{ z.name }}">{% endfor %}</datalist>
+      <div class="row">
+        <div class="col-sm-6">{{ input("arrival_date", "Arrival", form, errors, type="date", attrs='min="' ~ trip.start_date ~ '" max="' ~ trip.end_date ~ '"') }}</div>
+        <div class="col-sm-6">{{ input("departure_date", "Departure", form, errors, type="date", attrs='min="' ~ trip.start_date ~ '" max="' ~ trip.end_date ~ '"') }}</div>
+      </div>
+      <p class="text-muted small">The trip runs from {{ trip.start_date.strftime('%d %b') }} to {{ trip.end_date.strftime('%d %b %Y') }}. Times at this stop are shown in its time zone.</p>
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Save stop</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}#route">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

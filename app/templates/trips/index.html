@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "trips/_macros.html" import phase_badge, role_badge, date_range %}
+{% block title %}My trips{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h3 mb-0">My trips</h1>
+  <a class="btn btn-primary" href="{{ url_for('trips.create') }}">New trip</a>
+</div>
+
+<form method="get" class="card card-body mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small text-muted mb-1" for="city">Visits city</label>
+      <input class="form-control" id="city" name="city" value="{{ filters.city }}" placeholder="e.g. Tokyo">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-muted mb-1" for="phase">Phase</label>
+      <select class="form-select" id="phase" name="phase">
+        <option value="">All</option>
+        {% for p in phases %}
+          <option value="{{ p }}" {% if filters.phase == p %}selected{% endif %}>{{ p|capitalize }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-muted mb-1" for="from">From</label>
+      <input class="form-control" type="date" id="from" name="from" value="{{ filters['from'] }}">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-muted mb-1" for="to">To</label>
+      <input class="form-control" type="date" id="to" name="to" value="{{ filters.to }}">
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button class="btn btn-outline-primary flex-fill" type="submit">Filter</button>
+      {% if filters.city or filters.phase or filters['from'] or filters.to %}
+        <a class="btn btn-outline-secondary flex-fill" href="{{ url_for('trips.index') }}">Clear</a>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+{% if trips %}
+<div class="row row-cols-1 row-cols-lg-2 g-3">
+  {% for t in trips %}
+  <div class="col">
+    <a class="card h-100 text-decoration-none text-body trip-card" href="{{ url_for('trips.detail', trip_id=t.trip_id) }}">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+          <h2 class="h5 mb-0">{{ t.name }}</h2>
+          {{ phase_badge(t.phase) }}
+        </div>
+        <div class="text-muted small mb-2">{{ date_range(t.start_date, t.end_date) }} · {{ role_badge(t.my_role) }}</div>
+        <div class="mb-2">{{ t.route or 'No stops yet' }}</div>
+        <dl class="row small mb-0">
+          <dt class="col-4 text-muted fw-normal">Members</dt><dd class="col-8 mb-1">{{ t.members }}</dd>
+          <dt class="col-4 text-muted fw-normal">Spent</dt><dd class="col-8 mb-1">{{ '{:,.2f}'.format(t.total_spent) }} {{ t.base_currency }}</dd>
+          <dt class="col-4 text-muted fw-normal">Next activity</dt><dd class="col-8 mb-1">{{ t.next_activity or '–' }}</dd>
+          <dt class="col-4 text-muted fw-normal">Time zone</dt><dd class="col-8 mb-0">{{ t.time_zone }}</dd>
+        </dl>
+      </div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+<p class="text-muted small mt-3">{{ trips|length }} trip{{ 's' if trips|length != 1 }} · phases are decided on each trip's local calendar (Q-08).</p>
+{% elif filters.city or filters.phase or filters['from'] or filters.to %}
+  <div class="card card-body text-center text-muted">No trip matches these filters.</div>
+{% else %}
+  <div class="card card-body text-center">
+    <p class="mb-2">You are not in any trip yet.</p>
+    <p class="mb-0"><a href="{{ url_for('trips.create') }}">Plan a new trip</a> or check your <a href="{{ url_for('trips.my_invitations') }}">invitations</a>.</p>
+  </div>
+{% endif %}
+
+<style>.trip-card { transition: box-shadow .15s; } .trip-card:hover { box-shadow: 0 .25rem .75rem rgba(0,0,0,.08); }</style>
+{% endblock %}

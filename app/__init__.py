@@ -21,9 +21,11 @@ def create_app(config_class=Config):
     from .main.routes import bp as main_bp
     from .auth.routes import bp as auth_bp
     from .admin.routes import bp as admin_bp
+    from .trips.routes import bp as trips_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(admin_bp, url_prefix="/admin")
+    app.register_blueprint(trips_bp, url_prefix="/trips")
 
     return app
