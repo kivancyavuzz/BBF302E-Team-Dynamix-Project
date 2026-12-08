@@ -30,6 +30,7 @@ Rules the generated data follows (Milestone 2, Sections 6 and 7):
       declined, cancelled and pending invitations; at most one pending
       invitation per user and trip; inviter is always an organizer
     * every timestamp is before the data date (2026-12-02 12:00)
+    * every stop stores the IANA time zone of its city (TIME_ZONES below)
 """
 
 import os
@@ -42,6 +43,27 @@ USERS_FILE = os.path.join("sql", "data", "01_kivanc_users_and_reference.sql")
 
 NOW = datetime(2026, 12, 2, 12, 0)   # the moment the sample data describes
 SEED = 302
+
+# IANA time zone of each stop: by country, with the cities of countries that
+# span several zones listed separately.
+TIME_ZONES = {
+    "Austria": "Europe/Vienna", "Czechia": "Europe/Prague", "Denmark": "Europe/Copenhagen",
+    "Finland": "Europe/Helsinki", "France": "Europe/Paris", "Germany": "Europe/Berlin",
+    "Greece": "Europe/Athens", "Hungary": "Europe/Budapest", "Italy": "Europe/Rome",
+    "Japan": "Asia/Tokyo", "Netherlands": "Europe/Amsterdam", "Norway": "Europe/Oslo",
+    "Portugal": "Europe/Lisbon", "Slovakia": "Europe/Bratislava", "Spain": "Europe/Madrid",
+    "Sweden": "Europe/Stockholm", "Switzerland": "Europe/Zurich", "Türkiye": "Europe/Istanbul",
+    "United Kingdom": "Europe/London",
+}
+CITY_TIME_ZONES = {
+    "Vancouver": "America/Vancouver", "Calgary": "America/Edmonton",
+    "New York City": "America/New_York", "Philadelphia": "America/New_York",
+}
+
+
+def time_zone(city, country):
+    return CITY_TIME_ZONES.get(city) or TIME_ZONES[country]
+
 
 DEMO_USER = 3
 MEMBER_POOL = range(4, 71)           # creators and members
@@ -212,7 +234,8 @@ def build(users):
         # --- stops: consecutive, the last departure is the trip's end date
         day = start
         for order, (city, country, nights) in enumerate(trip_stops, start=1):
-            stops.append((name, city, country, day, day + timedelta(days=nights), order))
+            stops.append((name, city, country, time_zone(city, country),
+                          day, day + timedelta(days=nights), order))
             day += timedelta(days=nights)
 
         # latest moment an invitation can be answered: the day before the trip, before NOW
@@ -318,6 +341,9 @@ def render(trips, stops, members, invites):
     w("-- User IDs: 4-70 creators and members, 3 = demo user (a past, an ongoing and an")
     w("-- upcoming trip), 71-72 only invited, 73-76 unused, 77-80 (deactivated) never used.")
     w("-- Child rows find their trip by its (unique) name, so they do not depend on trip IDs.")
+    w("-- Every stop stores the IANA time zone of its city. Times are written without a")
+    w("-- zone; sql/schema/02_burak_trips.sql sets the database time zone to")
+    w("-- Europe/Istanbul, so every session reads them the same way.")
     w("")
     w("\\set ON_ERROR_STOP on")
     w("")
@@ -340,24 +366,26 @@ def render(trips, stops, members, invites):
         f"    ({q(n)}, {q(d)}, {q(s)}, {q(e)}, {q(c)}, {q(st)}, {cr}, {q(ca)}, {q(aa)})"
         for n, d, s, e, c, st, cr, ca, aa, _ in trips) + ";")
     w("")
-    w("INSERT INTO trip_destinations (trip_id, city, country, arrival_date, departure_date, stop_order)")
-    w("SELECT t.trip_id, v.city, v.country, v.arrival::date, v.departure::date, v.stop_order")
+    w("INSERT INTO trip_destinations (trip_id, city, country, timezone, arrival_date,")
+    w("                               departure_date, stop_order)")
+    w("SELECT t.trip_id, v.city, v.country, v.timezone, v.arrival::date, v.departure::date,")
+    w("       v.stop_order")
     w("FROM (VALUES")
-    w(",\n".join(f"    ({q(n)}, {q(c)}, {q(k)}, {q(a)}, {q(d)}, {o})"
-                 for n, c, k, a, d, o in stops))
-    w(") AS v (trip_name, city, country, arrival, departure, stop_order)")
+    w(",\n".join(f"    ({q(n)}, {q(c)}, {q(k)}, {q(z)}, {q(a)}, {q(d)}, {o})"
+                 for n, c, k, z, a, d, o in stops))
+    w(") AS v (trip_name, city, country, timezone, arrival, departure, stop_order)")
     w("JOIN trips t ON t.name = v.trip_name;")
     w("")
     w("INSERT INTO trip_members (trip_id, user_id, member_role, joined_at)")
-    w("SELECT t.trip_id, v.user_id, v.member_role, v.joined_at::timestamp")
+    w("SELECT t.trip_id, v.user_id, v.member_role, v.joined_at::timestamptz")
     w("FROM (VALUES")
     w(",\n".join(f"    ({q(n)}, {u}, {q(r)}, {q(j)})" for n, u, r, j in members))
     w(") AS v (trip_name, user_id, member_role, joined_at)")
     w("JOIN trips t ON t.name = v.trip_name;")
     w("")
     w("INSERT INTO trip_invitations (trip_id, invited_user_id, invited_by, status, sent_at, responded_at)")
-    w("SELECT t.trip_id, v.invited_user_id, v.invited_by, v.status, v.sent_at::timestamp,")
-    w("       v.responded_at::timestamp")
+    w("SELECT t.trip_id, v.invited_user_id, v.invited_by, v.status, v.sent_at::timestamptz,")
+    w("       v.responded_at::timestamptz")
     w("FROM (VALUES")
     w(",\n".join(f"    ({q(n)}, {u}, {b}, {q(s)}, {q(sa)}, {q(ra)})"
                  for n, u, b, s, sa, ra in invites))
