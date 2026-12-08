@@ -75,15 +75,35 @@ ROLLBACK TO SAVEPOINT bad_dates;
 -- trip_destinations (FR-08)
 -- =====================================================================
 
--- CREATE: the organizer adds three ordered stops.
-INSERT INTO trip_destinations (trip_id, city, country, arrival_date, departure_date, stop_order)
-VALUES (:new_trip_id, 'Göreme',   'Türkiye', DATE '2027-05-20', DATE '2027-05-22', 1),
-       (:new_trip_id, 'Ürgüp',    'Türkiye', DATE '2027-05-22', DATE '2027-05-23', 2),
-       (:new_trip_id, 'Nevşehir', 'Türkiye', DATE '2027-05-23', DATE '2027-05-24', 3);
+-- CREATE: the organizer adds three ordered stops, each with the IANA time
+-- zone of its city. INSERT ... SELECT keeps only stops whose dates lie inside
+-- the trip (a rule over two tables, so it cannot be a CHECK).
+INSERT INTO trip_destinations (trip_id, city, country, timezone, arrival_date, departure_date, stop_order)
+SELECT t.trip_id, v.city, v.country, v.timezone, v.arrival, v.departure, v.stop_order
+FROM trips t
+CROSS JOIN (VALUES ('Göreme',   'Türkiye', 'Europe/Istanbul', DATE '2027-05-20', DATE '2027-05-22', 1),
+                   ('Ürgüp',    'Türkiye', 'Europe/Istanbul', DATE '2027-05-22', DATE '2027-05-23', 2),
+                   ('Nevşehir', 'Türkiye', 'Europe/Istanbul', DATE '2027-05-23', DATE '2027-05-24', 3),
+                   ('Tokyo',    'Japan',   'Asia/Tokyo',      DATE '2027-06-01', DATE '2027-06-03', 4))
+     AS v (city, country, timezone, arrival, departure, stop_order)
+WHERE t.trip_id = :new_trip_id
+  AND v.arrival >= t.start_date AND v.departure <= t.end_date   -- Tokyo is after the trip: not inserted
+RETURNING stop_order, city, timezone;
 
--- READ: the route of the trip in stop order, with the nights at each stop.
-SELECT stop_order, city, country, arrival_date, departure_date,
-       departure_date - arrival_date AS nights
+-- CREATE with a CHECK: an unknown or ambiguous time zone is rejected by
+-- CHECK (is_valid_timezone(timezone)).
+SAVEPOINT bad_zone;
+\set ON_ERROR_STOP off
+INSERT INTO trip_destinations (trip_id, city, country, timezone, arrival_date, departure_date, stop_order)
+VALUES (:new_trip_id, 'Avanos', 'Türkiye', 'GMT+3', DATE '2027-05-23', DATE '2027-05-24', 9);
+\set ON_ERROR_STOP on
+ROLLBACK TO SAVEPOINT bad_zone;
+
+-- READ: the route of the trip in stop order, with the nights at each stop and
+-- the local time there right now (AT TIME ZONE turns the moment into wall time).
+SELECT stop_order, city, country, timezone, arrival_date, departure_date,
+       departure_date - arrival_date AS nights,
+       to_char(now() AT TIME ZONE timezone, 'HH24:MI') AS local_time_now
 FROM trip_destinations
 WHERE trip_id = :new_trip_id
 ORDER BY stop_order;
@@ -119,6 +139,8 @@ WHERE u.user_id IN (:friend_id, :other_friend_id) AND u.is_active
   AND EXISTS (SELECT 1 FROM trip_members m
               WHERE m.trip_id = :new_trip_id AND m.user_id = :organizer_id
                 AND m.member_role = 'organizer')
+  AND NOT EXISTS (SELECT 1 FROM trip_members m              -- not a member already
+                  WHERE m.trip_id = :new_trip_id AND m.user_id = u.user_id)
 RETURNING invitation_id, invited_user_id, status;
 
 INSERT INTO notifications (user_id, trip_id, notif_type, message)
@@ -142,19 +164,26 @@ JOIN users u ON u.user_id = i.invited_by
 WHERE i.invited_user_id = :friend_id AND i.status = 'pending'
 ORDER BY i.sent_at;
 
--- UPDATE (accept): one transaction answers the invitation and adds the member.
--- The status check in the WHERE clause makes a second click do nothing.
-UPDATE trip_invitations
-SET status = 'accepted', responded_at = CURRENT_TIMESTAMP
-WHERE trip_id = :new_trip_id AND invited_user_id = :friend_id AND status = 'pending'
-RETURNING invitation_id, status;
+-- UPDATE (accept): one statement answers the invitation and adds the member.
+-- The data-modifying CTE feeds the INSERT only with the row it really changed,
+-- so a second click (status is no longer 'pending') adds nobody.
+WITH accepted AS (
+    UPDATE trip_invitations
+    SET status = 'accepted', responded_at = CURRENT_TIMESTAMP
+    WHERE trip_id = :new_trip_id AND invited_user_id = :friend_id AND status = 'pending'
+    RETURNING trip_id, invited_user_id
+)
 INSERT INTO trip_members (trip_id, user_id, member_role)
-VALUES (:new_trip_id, :friend_id, 'member');
+SELECT trip_id, invited_user_id, 'member' FROM accepted
+RETURNING trip_id, user_id, member_role;
 
--- UPDATE (cancel): the organizer withdraws the other, unanswered invitation.
-UPDATE trip_invitations
-SET status = 'cancelled'
-WHERE trip_id = :new_trip_id AND invited_user_id = :other_friend_id AND status = 'pending'
+-- UPDATE (cancel): an organizer withdraws the other, unanswered invitation.
+UPDATE trip_invitations i
+SET status = 'cancelled', responded_at = CURRENT_TIMESTAMP
+WHERE i.trip_id = :new_trip_id AND i.invited_user_id = :other_friend_id AND i.status = 'pending'
+  AND EXISTS (SELECT 1 FROM trip_members m
+              WHERE m.trip_id = i.trip_id AND m.user_id = :organizer_id
+                AND m.member_role = 'organizer')
 RETURNING invitation_id, status;
 
 -- =====================================================================
@@ -168,11 +197,21 @@ JOIN users u ON u.user_id = m.user_id
 WHERE m.trip_id = :new_trip_id
 ORDER BY m.member_role DESC, m.joined_at;
 
--- UPDATE: the organizer promotes the new member to co-organizer.
-UPDATE trip_members
+-- UPDATE: an organizer promotes the new member to co-organizer.
+UPDATE trip_members m
 SET member_role = 'organizer'
-WHERE trip_id = :new_trip_id AND user_id = :friend_id
+WHERE m.trip_id = :new_trip_id AND m.user_id = :friend_id
+  AND EXISTS (SELECT 1 FROM trip_members o
+              WHERE o.trip_id = m.trip_id AND o.user_id = :organizer_id
+                AND o.member_role = 'organizer')
 RETURNING user_id, member_role;
+
+-- Concurrency (TA question): two organizers who leave or step down at the same
+-- moment would each still see the other one and both succeed, leaving the trip
+-- with no organizer (write skew). Every change of roles or membership therefore
+-- first locks the trip row; the second transaction waits, then sees the first
+-- one's change and its NOT EXISTS / EXISTS check fails (0 rows).
+SELECT trip_id FROM trips WHERE trip_id = :new_trip_id FOR UPDATE;
 
 -- UPDATE: the creator steps down to member. Allowed only while another
 -- organizer stays in the trip (FR-10: a trip always keeps an organizer).
