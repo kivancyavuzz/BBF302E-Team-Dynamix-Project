@@ -25,7 +25,7 @@ balances, settlement suggestions and payments between members.
 ## Repository structure
 
 ```
-app/                  Flask application (blueprints: main, auth, admin)
+app/                  Flask application (blueprints: main, auth, admin, trips)
   templates/          Jinja2 templates
   db.py               psycopg2 connection and raw SQL helpers
 docs/                 milestone reports and the ER diagram
@@ -36,6 +36,7 @@ sql/
   data/               sample data, one file per member, loaded in numeric order
   crud/               raw SQL CRUD demos, one file per member (rolled back at the end)
   queries/            complex queries planned in Milestone 2
+  tests/              constraint validation tests (rolled back at the end)
 run.py                starts the Flask development server
 ```
 
@@ -96,3 +97,21 @@ Demo logins:
    `/auth/register` and `/auth/login` create and check users; `/admin` is only
    open to admin accounts.
 
+## Trips module (FR-06 - FR-10)
+
+Log in and open **My trips** (`/trips/`). Organizers create trips, plan the route
+(stops with their time zones), invite registered users by e-mail, change roles and
+archive or delete trips; members accept or decline invitations under **Invitations**
+and can leave a trip when their balance is zero. The list runs Q-08, leaving and
+stepping down run Q-09. SQL: `app/trips/sql.py`, routes: `app/trips/routes.py`.
+
+Time zones: every stop stores the IANA zone of its city (`trip_destinations.timezone`,
+e.g. `Asia/Tokyo`); `trip_timezone()` and `trip_local_now()` give a trip's local clock,
+so "today", "ongoing" and "next activity" follow the trip's own calendar. Moments in
+the trips tables are `TIMESTAMPTZ`, and `sql/schema.sql` sets the database time zone
+to `Europe/Istanbul`, so times without a zone mean the same in psql and in Flask.
+
+Constraint tests for the trips tables (all changes are rolled back):
+```
+psql -U postgres -d team_dynamix -f sql/tests/02_burak_constraint_tests.sql
+```
