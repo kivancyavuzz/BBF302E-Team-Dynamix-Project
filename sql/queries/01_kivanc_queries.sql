@@ -4,7 +4,7 @@
 -- plus the overview numbers of the admin statistics page (FR-04).
 --
 -- Run: psql -U postgres -d team_dynamix -f sql/queries/01_kivanc_queries.sql
--- Q-11 also runs through Flask on the /admin page (app/admin/routes.py).
+-- Q-10 and Q-11 also run through Flask on the /admin page (app/admin/sql.py).
 
 \set ON_ERROR_STOP on
 \pset footer off

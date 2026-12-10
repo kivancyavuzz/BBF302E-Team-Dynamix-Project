@@ -9,7 +9,8 @@
 --
 -- In Flask the same statements are sent with psycopg2 placeholders, e.g.
 --   cur.execute("INSERT INTO users (full_name, email, password_hash) VALUES (%s, %s, %s) RETURNING user_id", (...))
--- The registration (CREATE) and login (READ) below already run this way in app/auth/routes.py.
+-- All of them run this way in Flask: app/auth/routes.py (register, login),
+-- app/account/sql.py (profile, password, deactivation) and app/admin/sql.py (admin panel).
 
 \set ON_ERROR_STOP on
 \pset footer off

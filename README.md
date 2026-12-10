@@ -25,7 +25,7 @@ balances, settlement suggestions and payments between members.
 ## Repository structure
 
 ```
-app/                  Flask application (blueprints: main, auth, admin, trips)
+app/                  Flask application (blueprints: main, auth, account, admin, trips)
   templates/          Jinja2 templates
   db.py               psycopg2 connection and raw SQL helpers
 docs/                 milestone reports and the ER diagram
@@ -96,6 +96,35 @@ Demo logins:
    The home page runs raw SQL against the database and lists the currencies.
    `/auth/register` and `/auth/login` create and check users; `/admin` is only
    open to admin accounts.
+
+## Accounts and admin panel (FR-01 - FR-05)
+
+- **Register / log in / log out** (`/auth/register`, `/auth/login`, `/auth/logout`, FR-01, FR-02):
+  passwords are stored only as Werkzeug hashes; protected pages redirect to the login page.
+  Every request re-reads the logged-in user, so a role change or a deactivation by the
+  admin takes effect at once.
+- **My account** (`/account/`, FR-03): click your name in the menu to edit the name, phone
+  and preferred currency, or change the password. **Deactivate** (`/account/deactivate`)
+  asks for the password again and is refused while you have an open balance in a trip or
+  are the only organizer of a trip (Q-09); the account is soft deleted (`is_active = FALSE`).
+- **Admin panel** (`/admin`, admin accounts only, FR-04, FR-05):
+  - *Statistics*: users, trips by phase, monthly expenses in TRY (Q-10), most used
+    categories and activity types, unused accounts (Q-11).
+  - *Users*: search by name or e-mail, filter by role and status; open a user to change the
+    role, deactivate / reactivate or delete. Deactivating the only organizer of a trip makes
+    the member who joined earliest the new organizer in the same transaction. Accounts with
+    trip data cannot be deleted (the foreign keys refuse it), only deactivated.
+  - *Currencies*: add, edit the rate, delete unused ones. TRY is the reference currency.
+  - *Expense categories / Activity types*: add, edit, activate / deactivate; deleting a used
+    value deactivates it instead.
+
+SQL: `app/admin/sql.py` and `app/account/sql.py`, routes: `app/admin/routes.py`,
+`app/account/routes.py`, `app/auth/routes.py`.
+
+Constraint tests for the users and reference tables (all changes are rolled back):
+```
+psql -U postgres -d team_dynamix -f sql/tests/01_kivanc_constraint_tests.sql
+```
 
 ## Trips module (FR-06 - FR-10)
 
