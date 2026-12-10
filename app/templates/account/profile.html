@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "trips/_macros.html" import input %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">My account</h1>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card card-body">
+      <div class="text-muted small">E-mail</div>
+      <div class="mb-2">{{ profile.email }}</div>
+      <div class="text-muted small">Role</div>
+      <div class="mb-2 text-capitalize">{{ profile.system_role }}</div>
+      <div class="text-muted small">Member since</div>
+      <div class="mb-2">{{ profile.created_at.strftime('%d %b %Y') }}</div>
+      <div class="text-muted small">Trips</div>
+      <div>{{ profile.trips }} in total, organizer of {{ profile.organizing }} active</div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <form method="post" action="{{ url_for('account.profile') }}" class="card card-body mb-4" novalidate>
+      <h2 class="h5 mb-3">Profile</h2>
+      {{ input("full_name", "Full name", form, errors, attrs='maxlength="100"') }}
+      {{ input("phone", "Phone", form, errors, type="tel", required=False, attrs='maxlength="20" placeholder="+90 532 111 22 33"') }}
+      <div class="mb-3">
+        <label class="form-label" for="preferred_currency">Preferred currency</label>
+        <select class="form-select {% if errors.preferred_currency %}is-invalid{% endif %}" id="preferred_currency" name="preferred_currency">
+          {% for c in currencies %}
+            <option value="{{ c.currency_code }}" {% if form.get('preferred_currency') == c.currency_code %}selected{% endif %}>{{ c.currency_code }} · {{ c.name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.preferred_currency %}<div class="invalid-feedback">{{ errors.preferred_currency }}</div>{% endif %}
+        <div class="form-text">Your balance across all trips is shown in this currency.</div>
+      </div>
+      <div><button class="btn btn-primary" type="submit">Save profile</button></div>
+    </form>
+
+    <form method="post" action="{{ url_for('account.change_password') }}" class="card card-body mb-4" novalidate>
+      <h2 class="h5 mb-3">Change password</h2>
+      {% for name, label in [("current_password", "Current password"), ("new_password", "New password (at least 8 characters)"), ("confirm_password", "Repeat the new password")] %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ name }}">{{ label }}</label>
+          <input class="form-control {% if password_errors[name] %}is-invalid{% endif %}" type="password" id="{{ name }}" name="{{ name }}" required>
+          {% if password_errors[name] %}<div class="invalid-feedback">{{ password_errors[name] }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <div><button class="btn btn-primary" type="submit">Change password</button></div>
+    </form>
+
+    <div class="card card-body border-danger">
+      <h2 class="h5">Deactivate account</h2>
+      <p class="text-muted mb-3">You will no longer be able to log in. Your past expenses and payments stay, so the balances of your trips do not change.</p>
+      <div><a class="btn btn-outline-danger" href="{{ url_for('account.deactivate') }}">Deactivate my account…</a></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

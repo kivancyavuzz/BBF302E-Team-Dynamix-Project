@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Deactivate account{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{{ url_for('account.profile') }}">My account</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Deactivate</li>
+      </ol>
+    </nav>
+    <h1 class="h3 mb-3">Deactivate your account</h1>
+    {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+
+    {% if balances or sole %}
+      <div class="card card-body mb-3">
+        <p>Your account can be deactivated only when every trip is settled and none of your trips depends on you as its only organizer.</p>
+        {% if balances %}
+          <h2 class="h6">Trips with an open balance</h2>
+          <table class="table table-sm">
+            <thead><tr><th>Trip</th><th class="text-end">Your balance</th></tr></thead>
+            <tbody>
+            {% for b in balances %}
+              <tr>
+                <td><a href="{{ url_for('trips.detail', trip_id=b.trip_id) }}">{{ b.name }}</a>{% if b.status == 'archived' %} <span class="badge text-bg-dark">archived</span>{% endif %}</td>
+                <td class="text-end {{ 'text-success' if b.balance > 0 else 'text-danger' }}">{{ '%+.2f'|format(b.balance) }} {{ b.base_currency }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          <p class="small text-muted">A positive balance means the others owe you, a negative one means you owe them.</p>
+        {% endif %}
+        {% if sole %}
+          <h2 class="h6">Trips where you are the only organizer (Q-09)</h2>
+          <ul class="mb-0">
+            {% for t in sole %}<li><a href="{{ url_for('trips.detail', trip_id=t.trip_id) }}#members">{{ t.name }}</a></li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+      <a class="btn btn-outline-secondary" href="{{ url_for('account.profile') }}">Back to my account</a>
+    {% else %}
+      <form method="post" class="card card-body" novalidate>
+        <p>All your trips are settled. After deactivation you cannot log in any more; an admin can reactivate the account later.</p>
+        <div class="mb-3">
+          <label class="form-label" for="password">Enter your password to confirm</label>
+          <input class="form-control" type="password" id="password" name="password" required>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-danger" type="submit">Deactivate my account</button>
+          <a class="btn btn-outline-secondary" href="{{ url_for('account.profile') }}">Cancel</a>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
