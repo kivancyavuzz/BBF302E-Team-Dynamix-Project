@@ -17,6 +17,9 @@
           <a class="nav-link {% if request.endpoint == 'trips.my_invitations' %}active{% endif %}" href="{{ url_for('trips.my_invitations') }}">Invitations
             {% if pending_invitation_count %}<span class="badge rounded-pill text-bg-warning ms-1">{{ pending_invitation_count }}</span>{% endif %}</a>
         </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint and request.endpoint.startswith('notifications.') %}active{% endif %}" href="{{ url_for('notifications.index') }}" title="Notifications" aria-label="Notifications">&#128276;{% if unread_notification_count %}<span class="badge rounded-pill text-bg-danger ms-1">{{ unread_notification_count }}</span>{% endif %}</a>
+        </li>
         {% if session.system_role == 'admin' %}
           <li class="nav-item"><a class="nav-link {% if request.endpoint and request.endpoint.startswith('admin.') %}active{% endif %}" href="{{ url_for('admin.dashboard') }}">Admin</a></li>
         {% endif %}
