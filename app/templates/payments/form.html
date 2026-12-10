@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "payments/_macros.html" import payment_fields %}
+{% block title %}Edit payment{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=payment.trip_id) }}">{{ payment.trip_name }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('payments.trip', trip_id=payment.trip_id) }}">Balances &amp; payments</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Edit payment</li>
+      </ol>
+    </nav>
+    <h1 class="h3 mb-3">Edit payment</h1>
+    <form method="post" class="card card-body" novalidate>
+      {{ payment_fields(form, errors, receivers, currencies, methods) }}
+      <p class="small text-muted mt-3 mb-2">You can change a payment until the receiver answers it. The receiver is notified again.</p>
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Save changes</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('payments.trip', trip_id=payment.trip_id) }}#history">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

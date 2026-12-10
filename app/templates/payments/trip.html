@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% from "payments/_macros.html" import money, balance_cell, status_badge, payment_fields %}
+{% block title %}Money · {{ trip.name }}{% endblock %}
+{% block content %}
+{% set active = trip.status == 'active' %}
+{% set uid = session.user_id %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">{{ trip.name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Balances &amp; payments</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Balances &amp; payments</h1>
+    <div class="text-muted">{{ trip.name }} · amounts in {{ trip.base_currency }}</div>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('payments.index') }}">My money in all trips</a>
+</div>
+{% if not active %}
+  <div class="alert alert-secondary py-2">This trip is archived: its balances can be viewed, but payments can no longer be recorded or answered.</div>
+{% endif %}
+
+{# ------------------------------------------------------------- Q-01 #}
+<section id="balances" class="mb-4">
+  <h2 class="h5">Balances <span class="text-muted small fw-normal">(Q-01)</span></h2>
+  <div class="card">
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr>
+        <th class="ps-3">Member</th>
+        <th class="text-end">Paid expenses</th><th class="text-end">Own share</th>
+        <th class="text-end">Payments sent</th><th class="text-end">Received</th>
+        <th class="text-end pe-3">Balance</th>
+      </tr></thead>
+      <tbody>
+      {% for b in balances %}
+        <tr {% if b.user_id == uid %}class="table-primary"{% endif %}>
+          <td class="ps-3">{{ b.full_name }}{% if b.user_id == uid %} <span class="text-muted small">(you)</span>{% endif %}
+            {% if not b.is_active %}<span class="badge text-bg-light border ms-1">deactivated</span>{% endif %}
+            <div class="small text-muted">{{ b.state }}</div></td>
+          <td class="text-end">{{ money(b.paid) }}</td>
+          <td class="text-end">{{ money(b.share) }}</td>
+          <td class="text-end">{{ money(b.sent) }}</td>
+          <td class="text-end">{{ money(b.received) }}</td>
+          <td class="text-end pe-3">{{ balance_cell(b.balance) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="card-footer small text-muted">Balance = paid expenses − own share + payments sent − payments received. Green: the group owes the member; red: the member owes the group. Only confirmed payments count. The balances of a trip always add up to 0.</div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------- Q-02 #}
+<section id="settle" class="mb-4">
+  <h2 class="h5">Who should pay whom <span class="text-muted small fw-normal">(Q-02)</span></h2>
+  {% if suggestions %}
+  <div class="card">
+    <ul class="list-group list-group-flush">
+    {% for s in suggestions %}
+      <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 {% if uid in (s.payer_id, s.receiver_id) %}bg-light{% endif %}">
+        <span>
+          <strong>{{ 'You' if s.payer_id == uid else s.payer }}</strong> → <strong>{{ 'you' if s.receiver_id == uid else s.receiver }}</strong>:
+          {{ money(s.amount, trip.base_currency) }}
+          {% if s.already_pending %}<span class="badge text-bg-warning ms-1">{{ money(s.already_pending) }} already sent, waiting for confirmation</span>{% endif %}
+        </span>
+        {% if active and s.payer_id == uid and s.receiver_active %}
+          <a class="btn btn-sm btn-primary" href="{{ url_for('payments.trip', trip_id=trip.trip_id, to=s.receiver_id, amount=s.amount) }}#new">I paid this</a>
+        {% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+    <div class="card-footer small text-muted">The fewest payments that settle everybody (at most members − 1).</div>
+  </div>
+  {% else %}
+    <div class="alert alert-success py-2">Everybody is settled up.</div>
+  {% endif %}
+</section>
+
+{# ---------------------------------------------------------- FR-21 new #}
+{% if active %}
+<section id="new" class="mb-4">
+  <h2 class="h5">Record a payment</h2>
+  {% if receivers %}
+  <form method="post" action="{{ url_for('payments.create', trip_id=trip.trip_id) }}" class="card card-body" novalidate>
+    {{ payment_fields(form, errors, receivers, currencies, methods) }}
+    <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+      <button class="btn btn-primary" type="submit">Record payment</button>
+      <span class="small text-muted">The receiver is notified and has to confirm it. A payment in another currency is converted to {{ trip.base_currency }} with today's rate.</span>
+    </div>
+  </form>
+  {% else %}
+    <p class="text-muted">There is no other active member in this trip to pay.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ----------------------------------------------------- history / FR-22 #}
+<section id="history" class="mb-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <h2 class="h5 mb-0">Payments</h2>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Filter by status">
+      <a class="btn btn-outline-secondary {% if not status %}active{% endif %}" href="{{ url_for('payments.trip', trip_id=trip.trip_id) }}#history">All</a>
+      {% for s in statuses %}
+        <a class="btn btn-outline-secondary text-capitalize {% if status == s %}active{% endif %}" href="{{ url_for('payments.trip', trip_id=trip.trip_id, status=s) }}#history">{{ s }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% if payments %}
+  <div class="card">
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr>
+        <th class="ps-3">Date</th><th>From → to</th><th class="text-end">Amount</th>
+        <th class="text-end">In {{ trip.base_currency }}</th><th>Method</th><th>Status</th><th class="text-end pe-3"></th>
+      </tr></thead>
+      <tbody>
+      {% for p in payments %}
+        <tr>
+          <td class="ps-3 text-nowrap">{{ p.payment_date.strftime('%d %b %Y') }}</td>
+          <td>{{ p.payer }} → {{ p.receiver }}{% if p.note %}<div class="small text-muted">{{ p.note }}</div>{% endif %}</td>
+          <td class="text-end text-nowrap">{{ money(p.amount, p.currency_code) }}</td>
+          <td class="text-end text-nowrap">{{ money(p.in_base) }}</td>
+          <td>{{ methods.get(p.method, p.method) }}</td>
+          <td>{{ status_badge(p.status) }}</td>
+          <td class="text-end pe-3 text-nowrap">
+            {% if active and p.status == 'pending' %}
+              {% if p.receiver_id == uid %}
+                <form class="d-inline" method="post" action="{{ url_for('payments.confirm', payment_id=p.payment_id) }}">
+                  <button class="btn btn-success btn-sm" type="submit">Confirm</button>
+                </form>
+                <form class="d-inline" method="post" action="{{ url_for('payments.reject', payment_id=p.payment_id) }}" onsubmit="return confirm('Reject this payment? It will not count in the balances.');">
+                  <button class="btn btn-outline-danger btn-sm" type="submit">Reject</button>
+                </form>
+              {% elif p.payer_id == uid %}
+                <a class="btn btn-link btn-sm px-1" href="{{ url_for('payments.edit', payment_id=p.payment_id) }}">Edit</a>
+                <form class="d-inline" method="post" action="{{ url_for('payments.withdraw', payment_id=p.payment_id) }}" onsubmit="return confirm('Withdraw this payment?');">
+                  <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Withdraw</button>
+                </form>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {% else %}
+    <p class="text-muted">No {{ status ~ ' ' if status }}payments yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

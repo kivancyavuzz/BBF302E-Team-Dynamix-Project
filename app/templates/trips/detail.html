@@ -116,7 +116,10 @@
 
 {# -------------------------------------------------------------- members #}
 <section id="members" class="mb-4">
-  <h2 class="h5">Members</h2>
+  <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+    <h2 class="h5 mb-0">Members</h2>
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('payments.trip', trip_id=trip.trip_id) }}">Balances &amp; payments</a>
+  </div>
   <div class="card">
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">

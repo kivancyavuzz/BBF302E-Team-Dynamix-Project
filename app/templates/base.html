@@ -18,6 +18,10 @@
             {% if pending_invitation_count %}<span class="badge rounded-pill text-bg-warning ms-1">{{ pending_invitation_count }}</span>{% endif %}</a>
         </li>
         <li class="nav-item">
+          <a class="nav-link {% if request.endpoint and request.endpoint.startswith('payments.') %}active{% endif %}" href="{{ url_for('payments.index') }}">My money
+            {% if payments_to_confirm_count %}<span class="badge rounded-pill text-bg-warning ms-1" title="Payments to confirm">{{ payments_to_confirm_count }}</span>{% endif %}</a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link {% if request.endpoint and request.endpoint.startswith('notifications.') %}active{% endif %}" href="{{ url_for('notifications.index') }}" title="Notifications" aria-label="Notifications">&#128276;{% if unread_notification_count %}<span class="badge rounded-pill text-bg-danger ms-1">{{ unread_notification_count }}</span>{% endif %}</a>
         </li>
         {% if session.system_role == 'admin' %}

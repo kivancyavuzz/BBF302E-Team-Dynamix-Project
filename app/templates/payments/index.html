@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "payments/_macros.html" import money, balance_cell %}
+{% block title %}My money{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">My money</h1>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-4">
+    <div class="card card-body py-2">
+      <div class="text-muted small">Total over all trips (TRY)</div>
+      <div class="h4 mb-0">{{ balance_cell(total_try, 'TRY') }}</div>
+      <div class="small text-muted">{% if total_try > 0 %}the others owe you{% elif total_try < 0 %}you owe the others{% else %}you are settled up{% endif %}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="card card-body py-2"><div class="text-muted small">Payments to confirm</div><div class="h4 mb-0">{{ to_confirm|length }}</div></div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="card card-body py-2"><div class="text-muted small">My payments waiting</div><div class="h4 mb-0">{{ sent|length }}</div></div>
+  </div>
+</div>
+
+{# ------------------------------------------------ payments to confirm #}
+<section id="to-confirm" class="mb-4">
+  <h2 class="h5">Payments to confirm</h2>
+  {% if to_confirm %}
+  <div class="card">
+    <ul class="list-group list-group-flush">
+    {% for p in to_confirm %}
+      <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span>
+          <strong>{{ p.payer }}</strong> says they paid you <strong>{{ money(p.amount, p.currency_code) }}</strong>
+          {% if p.currency_code != p.base_currency %}<span class="text-muted small">(= {{ money(p.in_base, p.base_currency) }})</span>{% endif %}
+          <div class="small text-muted"><a href="{{ url_for('payments.trip', trip_id=p.trip_id) }}">{{ p.trip }}</a> · {{ p.payment_date.strftime('%d %b %Y') }} · {{ methods.get(p.method, p.method) }}{% if p.note %} · “{{ p.note }}”{% endif %}</div>
+        </span>
+        {% if p.trip_status == 'active' %}
+        <span class="text-nowrap">
+          <form class="d-inline" method="post" action="{{ url_for('payments.confirm', payment_id=p.payment_id) }}">
+            <input type="hidden" name="next" value="{{ url_for('payments.index') }}#to-confirm">
+            <button class="btn btn-success btn-sm" type="submit">Confirm</button>
+          </form>
+          <form class="d-inline" method="post" action="{{ url_for('payments.reject', payment_id=p.payment_id) }}" onsubmit="return confirm('Reject this payment? It will not count in the balances.');">
+            <input type="hidden" name="next" value="{{ url_for('payments.index') }}#to-confirm">
+            <button class="btn btn-outline-danger btn-sm" type="submit">Reject</button>
+          </form>
+        </span>
+        {% else %}
+          <span class="small text-muted">trip archived</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+  </div>
+  {% else %}
+    <p class="text-muted">Nothing to confirm.</p>
+  {% endif %}
+</section>
+
+{# --------------------------------------------------- balances per trip #}
+<section id="balances" class="mb-4">
+  <h2 class="h5">Open balances</h2>
+  {% if balances %}
+  <div class="card">
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr>
+        <th class="ps-3">Trip</th><th class="text-end">Balance</th><th class="text-end">In TRY</th><th class="text-end pe-3"></th>
+      </tr></thead>
+      <tbody>
+      {% for b in balances %}
+        <tr>
+          <td class="ps-3">{{ b.trip }}{% if b.status == 'archived' %} <span class="badge text-bg-dark">archived</span>{% endif %}
+            {% if b.to_confirm %}<span class="badge text-bg-warning ms-1">{{ b.to_confirm }} to confirm</span>{% endif %}</td>
+          <td class="text-end">{{ balance_cell(b.balance, b.base_currency) }}</td>
+          <td class="text-end">{{ money(b.balance_try, sign=True) }}</td>
+          <td class="text-end pe-3"><a class="btn btn-outline-primary btn-sm" href="{{ url_for('payments.trip', trip_id=b.trip_id) }}#settle">Settle</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {% else %}
+    <p class="text-muted">You are settled up in all your trips.</p>
+  {% endif %}
+</section>
+
+{# ---------------------------------------------- my payments still pending #}
+<section id="sent" class="mb-4">
+  <h2 class="h5">My payments waiting for confirmation</h2>
+  {% if sent %}
+  <div class="card">
+    <ul class="list-group list-group-flush">
+    {% for p in sent %}
+      <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span>
+          {{ money(p.amount, p.currency_code) }} to <strong>{{ p.receiver }}</strong>
+          <div class="small text-muted"><a href="{{ url_for('payments.trip', trip_id=p.trip_id) }}">{{ p.trip }}</a> · waiting {{ p.days_waiting }} day{{ '' if p.days_waiting == 1 else 's' }}</div>
+        </span>
+        {% if p.trip_status == 'active' %}
+        <span class="text-nowrap">
+          <form class="d-inline" method="post" action="{{ url_for('payments.remind', payment_id=p.payment_id) }}">
+            <button class="btn btn-outline-secondary btn-sm" type="submit" {% if not p.can_remind %}disabled title="Possible after 3 days, once a day"{% endif %}>Remind</button>
+          </form>
+          <a class="btn btn-link btn-sm px-1" href="{{ url_for('payments.edit', payment_id=p.payment_id) }}">Edit</a>
+          <form class="d-inline" method="post" action="{{ url_for('payments.withdraw', payment_id=p.payment_id) }}" onsubmit="return confirm('Withdraw this payment?');">
+            <input type="hidden" name="next" value="{{ url_for('payments.index') }}#sent">
+            <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Withdraw</button>
+          </form>
+        </span>
+        {% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+  </div>
+  {% else %}
+    <p class="text-muted">None of your payments is waiting.</p>
+  {% endif %}
+</section>
+{% endblock %}

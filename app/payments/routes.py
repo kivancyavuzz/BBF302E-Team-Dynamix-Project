@@ -1,0 +1,337 @@
+"""Payments and balances module (owner: Ömer Faruk Güveloğlu).
+
+FR-21 record, edit and withdraw a payment to another member,
+FR-22 the receiver confirms or rejects it (only confirmed payments change
+balances), FR-23 balances of a trip (Q-01) and settlement suggestions (Q-02),
+plus a "My money" page with the user's balances in all trips.
+All SQL is in sql.py; a change and its notification run in one transaction.
+"""
+
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+import psycopg2.errors
+from flask import (Blueprint, abort, flash, redirect, render_template, request,
+                   session, url_for)
+
+from ..auth.decorators import login_required
+from ..db import query, transaction
+from ..notifications import notify
+from . import sql
+
+bp = Blueprint("payments", __name__)
+
+METHODS = {"bank_transfer": "Bank transfer", "cash": "Cash", "card": "Card", "other": "Other"}
+STATUSES = ("pending", "confirmed", "rejected")
+MAX_AMOUNT = Decimal("9999999999.99")      # NUMERIC(12,2)
+
+
+def _uid():
+    return session["user_id"]
+
+
+def load_trip(trip_id):
+    """The trip with the user's role; 404 if it does not exist or the user is
+    not a member (the same rule as the trips module)."""
+    trip = query(sql.TRIP, {"trip_id": trip_id, "user_id": _uid()}, one=True)
+    if trip is None or trip["my_role"] is None:
+        abort(404)
+    return trip
+
+
+def load_payment(payment_id):
+    """A payment of which the user is the payer or the receiver, else 404."""
+    payment = query(sql.PAYMENT_ONE, {"payment_id": payment_id, "user_id": _uid()}, one=True)
+    if payment is None:
+        abort(404)
+    return payment
+
+
+def _next(default):
+    """The page to go back to after a button: only a local path is accepted."""
+    target = request.form.get("next", "")
+    if target.startswith("/") and not target.startswith("//") and "\\" not in target:
+        return target
+    return default
+
+
+@bp.app_context_processor
+def payments_to_confirm():
+    """Number of payments waiting for the user's answer (navigation bar)."""
+    if "user_id" not in session:
+        return {}
+    row = query(sql.TO_CONFIRM_COUNT, {"user_id": session["user_id"]}, one=True)
+    return {"payments_to_confirm_count": row["n"] if row else 0}
+
+
+# ---------------------------------------------------------------------------
+# Form reading and validation (FR-21)
+# ---------------------------------------------------------------------------
+def _read_form(receivers, currencies):
+    form = {k: request.form.get(k, "").strip()
+            for k in ("receiver_id", "amount", "currency_code", "payment_date", "method", "note")}
+    errors = {}
+
+    receiver_ids = {r["user_id"] for r in receivers}
+    try:
+        receiver_id = int(form["receiver_id"])
+    except ValueError:
+        receiver_id = None
+    if receiver_id not in receiver_ids:
+        errors["receiver_id"] = "Choose the member you paid."
+
+    try:
+        amount = Decimal(form["amount"].replace(",", "."))
+        if not amount.is_finite():
+            raise InvalidOperation
+    except InvalidOperation:
+        amount = None
+        errors["amount"] = "Enter an amount, e.g. 250.00."
+    else:
+        if amount <= 0:
+            errors["amount"] = "The amount must be greater than 0."
+        elif amount > MAX_AMOUNT:
+            errors["amount"] = "The amount is too large."
+        elif amount != amount.quantize(Decimal("0.01")):
+            errors["amount"] = "Use at most two decimals."
+
+    if form["currency_code"] not in {c["currency_code"] for c in currencies}:
+        errors["currency_code"] = "Choose a currency."
+
+    try:
+        payment_date = date.fromisoformat(form["payment_date"])
+    except ValueError:
+        payment_date = None
+        errors["payment_date"] = "Pick the day you paid."
+    else:
+        if payment_date > date.today():
+            errors["payment_date"] = "The payment date cannot be in the future."
+
+    if form["method"] not in METHODS:
+        errors["method"] = "Choose how you paid."
+    if len(form["note"]) > 255:
+        errors["note"] = "The note can be at most 255 characters."
+
+    values = {"receiver_id": receiver_id, "amount": amount,
+              "currency_code": form["currency_code"], "payment_date": payment_date,
+              "method": form["method"], "note": form["note"] or None, "user_id": _uid()}
+    return form, errors, values
+
+
+def _db_error(exc):
+    """Turn a constraint error of the database into a message for the form."""
+    if isinstance(exc, psycopg2.errors.CheckViolation):
+        return "amount", "The database refused the values (amount must be > 0, method must be valid)."
+    if isinstance(exc, psycopg2.errors.ForeignKeyViolation):
+        return "currency_code", "Unknown currency or member."
+    if isinstance(exc, psycopg2.errors.NumericValueOutOfRange):
+        return "amount", "The amount is too large."
+    raise exc
+
+
+# ---------------------------------------------------------------------------
+# "My money": balances in all trips, payments to answer, payments sent
+# ---------------------------------------------------------------------------
+@bp.route("/")
+@login_required
+def index():
+    balances = query(sql.MY_BALANCES, {"user_id": _uid()})
+    to_confirm = query(sql.TO_CONFIRM, {"user_id": _uid()})
+    sent = query(sql.SENT_PENDING, {"user_id": _uid()})
+    total_try = balances[0]["total_try"] if balances else Decimal(0)
+    return render_template("payments/index.html", balances=balances, to_confirm=to_confirm,
+                           sent=sent, total_try=total_try, methods=METHODS)
+
+
+# ---------------------------------------------------------------------------
+# FR-23  Balances (Q-01), settlement (Q-02) and the payments of one trip
+# ---------------------------------------------------------------------------
+def _render_trip(trip, form=None, errors=None, status_code=200):
+    status = request.args.get("status", "")
+    if status not in STATUSES:
+        status = ""
+    receivers = query(sql.RECEIVERS, {"trip_id": trip["trip_id"], "user_id": _uid()})
+    if form is None:
+        # A settlement suggestion opens the form already filled in (?to=&amount=).
+        form = {"receiver_id": request.args.get("to", ""),
+                "amount": request.args.get("amount", ""),
+                "currency_code": trip["base_currency"],
+                "payment_date": date.today().isoformat(),
+                "method": "bank_transfer", "note": ""}
+    return render_template(
+        "payments/trip.html", trip=trip,
+        balances=query(sql.BALANCES, {"trip_id": trip["trip_id"]}),
+        suggestions=query(sql.SETTLEMENT, {"trip_id": trip["trip_id"]}),
+        payments=query(sql.TRIP_PAYMENTS, {"trip_id": trip["trip_id"], "status": status}),
+        receivers=receivers,
+        currencies=query(sql.CURRENCIES, {"base": trip["base_currency"]}),
+        form=form, errors=errors or {}, status=status, statuses=STATUSES, methods=METHODS,
+    ), status_code
+
+
+@bp.route("/trip/<int:trip_id>")
+@login_required
+def trip(trip_id):
+    return _render_trip(load_trip(trip_id))
+
+
+@bp.route("/trip/<int:trip_id>/new", methods=["POST"])
+@login_required
+def create(trip_id):
+    trip = load_trip(trip_id)
+    if trip["status"] != "active":
+        flash("This trip is archived: payments can no longer be recorded.", "warning")
+        return redirect(url_for("payments.trip", trip_id=trip_id))
+    receivers = query(sql.RECEIVERS, {"trip_id": trip_id, "user_id": _uid()})
+    currencies = query(sql.CURRENCIES, {"base": trip["base_currency"]})
+    form, errors, values = _read_form(receivers, currencies)
+    if not errors:
+        try:
+            # The payment and the receiver's notification in one transaction.
+            with transaction() as cur:
+                cur.execute(sql.PAYMENT_INSERT, dict(values, trip_id=trip_id))
+                row = cur.fetchone()
+                if row:
+                    notify(cur, row["receiver_id"], trip_id, "payment_to_confirm",
+                           f"{session['full_name']} says they paid you {row['amount']} "
+                           f"{row['currency_code']} in “{trip['name']}”. "
+                           f"Please confirm or reject it.")
+        except (psycopg2.errors.CheckViolation, psycopg2.errors.ForeignKeyViolation,
+                psycopg2.errors.NumericValueOutOfRange) as exc:
+            field, message = _db_error(exc)
+            errors[field] = message
+        else:
+            if row is None:
+                errors["receiver_id"] = "The receiver is no longer an active member of this trip."
+            else:
+                extra = ""
+                if row["currency_code"] != trip["base_currency"]:
+                    extra = f" (= {row['in_base']} {trip['base_currency']})"
+                flash(f"Payment of {row['amount']} {row['currency_code']}{extra} recorded. "
+                      f"It counts in the balances once the receiver confirms it.", "success")
+                return redirect(url_for("payments.trip", trip_id=trip_id) + "#history")
+    flash("The payment was not saved. Check the form below.", "danger")
+    return _render_trip(trip, form=form, errors=errors, status_code=400)
+
+
+# ---------------------------------------------------------------------------
+# FR-21  Edit / withdraw a pending payment (payer only)
+# ---------------------------------------------------------------------------
+@bp.route("/<int:payment_id>/edit", methods=["GET", "POST"])
+@login_required
+def edit(payment_id):
+    payment = load_payment(payment_id)
+    if payment["payer_id"] != _uid():
+        abort(403)
+    if payment["status"] != "pending" or payment["trip_status"] != "active":
+        flash("Only pending payments of active trips can be changed.", "warning")
+        return redirect(url_for("payments.trip", trip_id=payment["trip_id"]) + "#history")
+    receivers = query(sql.RECEIVERS, {"trip_id": payment["trip_id"], "user_id": _uid()})
+    currencies = query(sql.CURRENCIES, {"base": payment["base_currency"]})
+    errors = {}
+    if request.method == "POST":
+        form, errors, values = _read_form(receivers, currencies)
+        if not errors:
+            try:
+                with transaction() as cur:
+                    cur.execute(sql.PAYMENT_UPDATE, dict(values, payment_id=payment_id))
+                    row = cur.fetchone()
+                    if row:
+                        notify(cur, row["receiver_id"], row["trip_id"], "payment_to_confirm",
+                               f"{session['full_name']} changed a payment to you: "
+                               f"{row['amount']} {row['currency_code']} in "
+                               f"“{payment['trip_name']}”. Please confirm or reject it.")
+            except (psycopg2.errors.CheckViolation, psycopg2.errors.ForeignKeyViolation,
+                    psycopg2.errors.NumericValueOutOfRange) as exc:
+                field, message = _db_error(exc)
+                errors[field] = message
+            else:
+                if row is None:
+                    flash("The payment was answered or the trip changed in the meantime; "
+                          "nothing was saved.", "warning")
+                else:
+                    flash("Payment updated.", "success")
+                return redirect(url_for("payments.trip", trip_id=payment["trip_id"]) + "#history")
+    else:
+        form = {"receiver_id": str(payment["receiver_id"]), "amount": str(payment["amount"]),
+                "currency_code": payment["currency_code"],
+                "payment_date": payment["payment_date"].isoformat(),
+                "method": payment["method"], "note": payment["note"] or ""}
+    return render_template("payments/form.html", payment=payment, form=form, errors=errors,
+                           receivers=receivers, currencies=currencies,
+                           methods=METHODS), 400 if errors else 200
+
+
+@bp.route("/<int:payment_id>/withdraw", methods=["POST"])
+@login_required
+def withdraw(payment_id):
+    payment = load_payment(payment_id)
+    if payment["payer_id"] != _uid():
+        abort(403)
+    with transaction() as cur:
+        cur.execute(sql.PAYMENT_DELETE, {"payment_id": payment_id, "user_id": _uid()})
+        row = cur.fetchone()
+        if row:
+            notify(cur, row["receiver_id"], row["trip_id"], "payment_status",
+                   f"{session['full_name']} withdrew the payment of {row['amount']} "
+                   f"{row['currency_code']} in “{payment['trip_name']}”.")
+    if row:
+        flash("Payment withdrawn.", "success")
+    else:
+        flash("Only pending payments of active trips can be withdrawn.", "warning")
+    return redirect(_next(url_for("payments.trip", trip_id=payment["trip_id"]) + "#history"))
+
+
+# ---------------------------------------------------------------------------
+# FR-22  Confirm / reject (receiver only)
+# ---------------------------------------------------------------------------
+def _respond(payment_id, status):
+    payment = load_payment(payment_id)
+    if payment["receiver_id"] != _uid():
+        abort(403)
+    with transaction() as cur:
+        cur.execute(sql.RESPOND, {"payment_id": payment_id, "user_id": _uid(),
+                                  "status": status})
+        done = cur.rowcount == 1
+    if done and status == "confirmed":
+        flash(f"Payment of {payment['amount']} {payment['currency_code']} from "
+              f"{payment['payer']} confirmed. The balances are updated.", "success")
+    elif done:
+        flash(f"Payment from {payment['payer']} rejected. It stays in the history "
+              f"but does not change any balance.", "success")
+    else:
+        flash("This payment was already answered or withdrawn, or the trip is archived.", "info")
+    return redirect(_next(url_for("payments.trip", trip_id=payment["trip_id"]) + "#history"))
+
+
+@bp.route("/<int:payment_id>/confirm", methods=["POST"])
+@login_required
+def confirm(payment_id):
+    return _respond(payment_id, "confirmed")
+
+
+@bp.route("/<int:payment_id>/reject", methods=["POST"])
+@login_required
+def reject(payment_id):
+    return _respond(payment_id, "rejected")
+
+
+@bp.route("/<int:payment_id>/remind", methods=["POST"])
+@login_required
+def remind(payment_id):
+    payment = load_payment(payment_id)
+    if payment["payer_id"] != _uid():
+        abort(403)
+    with transaction() as cur:
+        cur.execute(sql.REMIND, {"payment_id": payment_id, "user_id": _uid()})
+        done = cur.rowcount == 1
+    flash(f"{payment['receiver']} was reminded." if done else
+          "A reminder can be sent after 3 days, at most once a day.",
+          "success" if done else "info")
+    return redirect(url_for("payments.index") + "#sent")
+
+
+@bp.errorhandler(403)
+@bp.errorhandler(404)
+def payment_error(error):
+    return render_template("payments/error.html", code=error.code), error.code

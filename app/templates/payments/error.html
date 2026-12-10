@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Not allowed' if code == 403 else 'Not found' }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <div class="card card-body text-center py-5">
+      {% if code == 403 %}
+        <h1 class="h4">This is not your payment to change</h1>
+        <p class="text-muted mb-4">Only the payer can edit or withdraw a payment, and only the receiver can confirm or reject it.</p>
+      {% else %}
+        <h1 class="h4">Not found</h1>
+        <p class="text-muted mb-4">The trip or payment does not exist, or you are not part of it.</p>
+      {% endif %}
+      <div><a class="btn btn-primary" href="{{ url_for('payments.index') }}">Back to my money</a></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

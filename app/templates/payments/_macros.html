@@ -1,0 +1,63 @@
+{% macro money(value, currency=None, sign=False) -%}
+  {%- if value is none -%}–{%- else -%}
+  {{ ('{:+,.2f}' if sign and value else '{:,.2f}').format(value) }}{% if currency %} <span class="text-muted small">{{ currency }}</span>{% endif %}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro balance_cell(value, currency=None) -%}
+  <span class="{% if value < 0 %}text-danger{% elif value > 0 %}text-success{% else %}text-muted{% endif %} fw-semibold">{{ money(value, currency, sign=True) }}</span>
+{%- endmacro %}
+
+{% macro status_badge(status) -%}
+  {%- set colors = {'pending': 'warning', 'confirmed': 'success', 'rejected': 'secondary'} -%}
+  <span class="badge text-bg-{{ colors.get(status, 'light') }} text-capitalize">{{ status }}</span>
+{%- endmacro %}
+
+{# The fields of a payment, shared by "record a payment" and "edit payment". #}
+{% macro payment_fields(form, errors, receivers, currencies, methods) %}
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label" for="receiver_id">Paid to</label>
+      <select class="form-select {% if errors.receiver_id %}is-invalid{% endif %}" id="receiver_id" name="receiver_id" required>
+        <option value="">Choose a member…</option>
+        {% for r in receivers %}
+          <option value="{{ r.user_id }}" {% if form.receiver_id == r.user_id|string %}selected{% endif %}>{{ r.full_name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.receiver_id %}<div class="invalid-feedback">{{ errors.receiver_id }}</div>{% endif %}
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="payment_date">Date</label>
+      <input class="form-control {% if errors.payment_date %}is-invalid{% endif %}" type="date" id="payment_date" name="payment_date" value="{{ form.payment_date }}" required>
+      {% if errors.payment_date %}<div class="invalid-feedback">{{ errors.payment_date }}</div>{% endif %}
+    </div>
+    <div class="col-7 col-md-4">
+      <label class="form-label" for="amount">Amount</label>
+      <input class="form-control {% if errors.amount %}is-invalid{% endif %}" type="text" inputmode="decimal" id="amount" name="amount" value="{{ form.amount }}" placeholder="0.00" required>
+      {% if errors.amount %}<div class="invalid-feedback">{{ errors.amount }}</div>{% endif %}
+    </div>
+    <div class="col-5 col-md-3">
+      <label class="form-label" for="currency_code">Currency</label>
+      <select class="form-select {% if errors.currency_code %}is-invalid{% endif %}" id="currency_code" name="currency_code">
+        {% for c in currencies %}
+          <option value="{{ c.currency_code }}" {% if form.currency_code == c.currency_code %}selected{% endif %}>{{ c.currency_code }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.currency_code %}<div class="invalid-feedback">{{ errors.currency_code }}</div>{% endif %}
+    </div>
+    <div class="col-md-5">
+      <label class="form-label" for="method">Method</label>
+      <select class="form-select {% if errors.method %}is-invalid{% endif %}" id="method" name="method">
+        {% for key, label in methods.items() %}
+          <option value="{{ key }}" {% if form.method == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.method %}<div class="invalid-feedback">{{ errors.method }}</div>{% endif %}
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="note">Note <span class="text-muted small">(optional)</span></label>
+      <input class="form-control {% if errors.note %}is-invalid{% endif %}" type="text" id="note" name="note" maxlength="255" value="{{ form.note }}">
+      {% if errors.note %}<div class="invalid-feedback">{{ errors.note }}</div>{% endif %}
+    </div>
+  </div>
+{% endmacro %}
