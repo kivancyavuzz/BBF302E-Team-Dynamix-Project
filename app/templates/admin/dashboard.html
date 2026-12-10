@@ -2,11 +2,41 @@
 {% block title %}Admin{% endblock %}
 {% block content %}
 <h1 class="h3 mb-3">Admin panel</h1>
+{% include "admin/_nav.html" %}
 
-<div class="row g-3 mb-4">
-  <div class="col"><div class="card card-body"><div class="text-muted">Active users</div><div class="h4 mb-0">{{ overview.active_users }}</div></div></div>
-  <div class="col"><div class="card card-body"><div class="text-muted">Deactivated users</div><div class="h4 mb-0">{{ overview.deactivated_users }}</div></div></div>
-  <div class="col"><div class="card card-body"><div class="text-muted">Trips</div><div class="h4 mb-0">{{ overview.trips }}</div></div></div>
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+  <div class="col"><div class="card card-body"><div class="text-muted small">Active users</div><div class="h4 mb-0">{{ overview.active_users }}</div><div class="small text-muted">{{ overview.admins }} admin</div></div></div>
+  <div class="col"><div class="card card-body"><div class="text-muted small">Deactivated users</div><div class="h4 mb-0">{{ overview.deactivated_users }}</div></div></div>
+  <div class="col"><div class="card card-body"><div class="text-muted small">Trips</div><div class="h4 mb-0">{{ overview.upcoming_trips + overview.ongoing_trips + overview.past_trips + overview.archived_trips }}</div>
+    <div class="small text-muted">{{ overview.upcoming_trips }} upcoming · {{ overview.ongoing_trips }} ongoing · {{ overview.past_trips }} past · {{ overview.archived_trips }} archived</div></div></div>
+  <div class="col"><div class="card card-body"><div class="text-muted small">Expenses</div><div class="h4 mb-0">{{ overview.expenses }}</div></div></div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <h2 class="h5">Expenses per month in TRY (Q-10)</h2>
+    <table class="table table-sm table-striped bg-white">
+      <thead><tr><th>Month</th><th class="text-end">Expenses</th><th class="text-end">Total (TRY)</th><th>Most used category</th></tr></thead>
+      <tbody>
+      {% for m in monthly %}
+        <tr><td>{{ m.month.strftime('%b %Y') }}</td><td class="text-end">{{ m.expense_count }}</td>
+            <td class="text-end">{{ '{:,.2f}'.format(m.total_try) }}</td><td>{{ m.top_category }}</td></tr>
+      {% else %}
+        <tr><td colspan="4">No expenses recorded yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="col-lg-5">
+    <h2 class="h5">Most used expense categories</h2>
+    <table class="table table-sm bg-white mb-4">
+      <tbody>{% for c in top_categories %}<tr><td>{{ c.name }}</td><td class="text-end">{{ c.times_used }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <h2 class="h5">Most used activity types</h2>
+    <table class="table table-sm bg-white">
+      <tbody>{% for t in top_types %}<tr><td>{{ t.name }}</td><td class="text-end">{{ t.times_used }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
 </div>
 
 <h2 class="h5">Active users without any trip or pending invitation (Q-11)</h2>
@@ -14,7 +44,7 @@
   <thead><tr><th>ID</th><th>Name</th><th>E-mail</th><th>Registered</th></tr></thead>
   <tbody>
   {% for u in unused_accounts %}
-    <tr><td>{{ u.user_id }}</td><td>{{ u.full_name }}</td><td>{{ u.email }}</td><td>{{ u.registered_on }}</td></tr>
+    <tr><td>{{ u.user_id }}</td><td><a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}">{{ u.full_name }}</a></td><td>{{ u.email }}</td><td>{{ u.registered_on }}</td></tr>
   {% else %}
     <tr><td colspan="4">Every active user is in a trip or has a pending invitation.</td></tr>
   {% endfor %}

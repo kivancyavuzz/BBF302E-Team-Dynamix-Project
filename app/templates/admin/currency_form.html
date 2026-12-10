@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "trips/_macros.html" import input %}
+{% block title %}Edit {{ currency.currency_code }} · Admin{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Admin panel</h1>
+{% include "admin/_nav.html" %}
+
+<div class="row">
+  <div class="col-lg-5">
+    <form method="post" class="card card-body" novalidate>
+      <h2 class="h5 mb-3">Edit {{ currency.currency_code }}</h2>
+      <p class="small text-muted">The code is the key other tables refer to, so it cannot be changed. Changing the rate records the time of the change.</p>
+      {{ input("name", "Name", form, errors, attrs='maxlength="50"') }}
+      {{ input("symbol", "Symbol", form, errors, attrs='maxlength="5"') }}
+      {{ input("rate", "Rate to TRY", form, errors, attrs='inputmode="decimal"' ~ (' readonly' if currency.currency_code == 'TRY' else '')) }}
+      <p class="small text-muted">Last rate update: {{ currency.updated_at.strftime('%d %b %Y %H:%M') }}. Expenses and payments keep the rate they were recorded with.</p>
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.currencies') }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

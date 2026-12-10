@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "trips/_macros.html" import input %}
+{% block title %}Currencies · Admin{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Admin panel</h1>
+{% include "admin/_nav.html" %}
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <table class="table table-sm table-striped bg-white align-middle">
+      <thead><tr><th>Code</th><th>Name</th><th>Symbol</th><th class="text-end">Rate to TRY</th><th>Updated</th><th class="text-end">Used</th><th></th></tr></thead>
+      <tbody>
+      {% for c in currencies %}
+        <tr>
+          <td><strong>{{ c.currency_code }}</strong></td><td>{{ c.name }}</td><td>{{ c.symbol }}</td>
+          <td class="text-end">{{ '{:f}'.format(c.rate_to_try.normalize()) }}</td>
+          <td class="small">{{ c.updated_at.strftime('%d %b %Y') }}</td>
+          <td class="text-end">{{ c.times_used }}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.edit_currency', code=c.currency_code) }}">Edit</a>
+            {% if c.currency_code != 'TRY' %}
+            <form class="d-inline" method="post" action="{{ url_for('admin.delete_currency', code=c.currency_code) }}" onsubmit="return confirm('Delete {{ c.currency_code }}?');">
+              <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="small text-muted">"Used" counts the users, trips, reservations, expenses and payments that refer to the currency. A used currency cannot be deleted.</p>
+  </div>
+
+  <div class="col-lg-4">
+    <form method="post" class="card card-body" novalidate>
+      <h2 class="h5 mb-3">Add a currency</h2>
+      {{ input("code", "ISO code", form, errors, attrs='maxlength="3" placeholder="AUD" style="text-transform: uppercase"') }}
+      {{ input("name", "Name", form, errors, attrs='maxlength="50" placeholder="Australian Dollar"') }}
+      {{ input("symbol", "Symbol", form, errors, attrs='maxlength="5" placeholder="A$"') }}
+      {{ input("rate", "Rate to TRY", form, errors, attrs='inputmode="decimal" placeholder="21.8500"') }}
+      <div class="form-text mb-3">How many Turkish lira one unit of the currency is worth.</div>
+      <div><button class="btn btn-primary" type="submit">Add currency</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

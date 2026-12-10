@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Users · Admin{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Admin panel</h1>
+{% include "admin/_nav.html" %}
+
+<form method="get" class="row g-2 align-items-end mb-3">
+  <div class="col-md-5">
+    <label class="form-label small" for="q">Name or e-mail</label>
+    <input class="form-control" id="q" name="q" value="{{ filters.q }}" placeholder="Search…">
+  </div>
+  <div class="col-md-2">
+    <label class="form-label small" for="role">Role</label>
+    <select class="form-select" id="role" name="role">
+      <option value="">All</option>
+      {% for r in ['user', 'admin'] %}<option value="{{ r }}" {% if filters.role == r %}selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2">
+    <label class="form-label small" for="status">Status</label>
+    <select class="form-select" id="status" name="status">
+      <option value="">All</option>
+      {% for s in ['active', 'deactivated'] %}<option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3 d-flex gap-2">
+    <button class="btn btn-primary" type="submit">Search</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.users') }}">Clear</a>
+  </div>
+</form>
+
+<p class="text-muted small">{{ total }} user{{ '' if total == 1 else 's' }} found.</p>
+<table class="table table-sm table-striped bg-white align-middle">
+  <thead><tr><th>ID</th><th>Name</th><th>E-mail</th><th>Role</th><th>Status</th><th class="text-end">Trips</th><th>Registered</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td>{{ u.user_id }}</td>
+      <td><a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}">{{ u.full_name }}</a></td>
+      <td>{{ u.email }}</td>
+      <td>{% if u.system_role == 'admin' %}<span class="badge text-bg-primary">admin</span>{% else %}user{% endif %}</td>
+      <td>{% if u.is_active %}<span class="badge text-bg-success">active</span>{% else %}<span class="badge text-bg-secondary">deactivated</span>{% endif %}</td>
+      <td class="text-end">{{ u.trips }}</td>
+      <td>{{ u.registered_on }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7">No user matches the search.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if pages > 1 %}
+<nav><ul class="pagination pagination-sm">
+  {% for p in range(1, pages + 1) %}
+    <li class="page-item {% if p == page %}active{% endif %}"><a class="page-link" href="{{ url_for('admin.users', q=filters.q, role=filters.role, status=filters.status, page=p) }}">{{ p }}</a></li>
+  {% endfor %}
+</ul></nav>
+{% endif %}
+{% endblock %}

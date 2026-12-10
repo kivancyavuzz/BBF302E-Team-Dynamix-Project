@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "trips/_macros.html" import input %}
+{% block title %}Edit {{ item.name }} · Admin{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Admin panel</h1>
+{% include "admin/_nav.html" %}
+
+<div class="row">
+  <div class="col-lg-5">
+    <form method="post" class="card card-body" novalidate>
+      <h2 class="h5 mb-3">Edit {{ info.singular }}</h2>
+      {{ input("name", "Name", form, errors, attrs='maxlength="50"') }}
+      {{ input("description", "Description", form, errors, required=False, attrs='maxlength="255"') }}
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.lookups', kind=kind) }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ user.full_name }} · Admin{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Admin panel</h1>
+{% include "admin/_nav.html" %}
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card card-body mb-3">
+      <h2 class="h5 mb-3">{{ user.full_name }}
+        {% if user.is_active %}<span class="badge text-bg-success">active</span>{% else %}<span class="badge text-bg-secondary">deactivated</span>{% endif %}
+      </h2>
+      <dl class="row mb-0 small">
+        <dt class="col-5">User ID</dt><dd class="col-7">{{ user.user_id }}</dd>
+        <dt class="col-5">E-mail</dt><dd class="col-7">{{ user.email }}</dd>
+        <dt class="col-5">Phone</dt><dd class="col-7">{{ user.phone or '–' }}</dd>
+        <dt class="col-5">Preferred currency</dt><dd class="col-7">{{ user.preferred_currency }}</dd>
+        <dt class="col-5">Role</dt><dd class="col-7">{{ user.system_role }}</dd>
+        <dt class="col-5">Registered</dt><dd class="col-7">{{ user.created_at.strftime('%d %b %Y %H:%M') }}</dd>
+        {% if user.deactivated_at %}<dt class="col-5">Deactivated</dt><dd class="col-7">{{ user.deactivated_at.strftime('%d %b %Y %H:%M') }}</dd>{% endif %}
+        <dt class="col-5">Expenses paid</dt><dd class="col-7">{{ user.expenses_paid }}</dd>
+        <dt class="col-5">Payments</dt><dd class="col-7">{{ user.payments }}</dd>
+        <dt class="col-5">Notifications</dt><dd class="col-7">{{ user.notifications }}</dd>
+      </dl>
+    </div>
+
+    {% if is_me %}
+      <div class="alert alert-info">This is your own account. Use <a href="{{ url_for('account.profile') }}">My account</a> to change it.</div>
+    {% else %}
+      <div class="card card-body">
+        <h2 class="h6">Actions</h2>
+        <div class="d-flex flex-wrap gap-2">
+          <form method="post" action="{{ url_for('admin.change_role', user_id=user.user_id) }}">
+            <input type="hidden" name="role" value="{{ 'user' if user.system_role == 'admin' else 'admin' }}">
+            <button class="btn btn-sm btn-outline-primary" type="submit">{{ 'Make regular user' if user.system_role == 'admin' else 'Make admin' }}</button>
+          </form>
+          {% if user.is_active %}
+            <form method="post" action="{{ url_for('admin.deactivate_user', user_id=user.user_id) }}" onsubmit="return confirm('Deactivate {{ user.full_name }}? Trips where they are the only organizer get a new organizer.');">
+              <button class="btn btn-sm btn-outline-warning" type="submit">Deactivate</button>
+            </form>
+          {% else %}
+            <form method="post" action="{{ url_for('admin.reactivate_user', user_id=user.user_id) }}">
+              <button class="btn btn-sm btn-outline-success" type="submit">Reactivate</button>
+            </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('admin.delete_user', user_id=user.user_id) }}" onsubmit="return confirm('Delete this account permanently? Only accounts without trip data can be deleted.');">
+            <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+          </form>
+        </div>
+        <p class="small text-muted mt-2 mb-0">Accounts with trip data cannot be deleted, only deactivated, so the trips' money history stays complete.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <h2 class="h5">Trips</h2>
+    <table class="table table-sm table-striped bg-white">
+      <thead><tr><th>Trip</th><th>Dates</th><th>Status</th><th>Role</th><th class="text-end">Organizers</th></tr></thead>
+      <tbody>
+      {% for t in trips %}
+        <tr>
+          <td>{{ t.name }}</td>
+          <td class="small">{{ t.start_date.strftime('%d %b %Y') }} – {{ t.end_date.strftime('%d %b %Y') }}</td>
+          <td>{{ t.status }}</td>
+          <td>{{ t.member_role }}</td>
+          <td class="text-end">{{ t.organizers }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5">Not a member of any trip.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

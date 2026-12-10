@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Not found · Admin{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <div class="card card-body text-center py-5">
+      <h1 class="h4">Not found</h1>
+      <p class="text-muted mb-4">This user or record does not exist any more.</p>
+      <div><a class="btn btn-primary" href="{{ url_for('admin.dashboard') }}">Back to the admin panel</a></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

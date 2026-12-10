@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "trips/_macros.html" import input %}
+{% block title %}{{ info.title }} · Admin{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Admin panel</h1>
+{% include "admin/_nav.html" %}
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <table class="table table-sm table-striped bg-white align-middle">
+      <thead><tr><th>Name</th><th>Description</th><th class="text-end">Used by {{ info.used_by }}</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr class="{% if not r.is_active %}text-muted{% endif %}">
+          <td>{{ r.name }}</td>
+          <td class="small">{{ r.description or '' }}</td>
+          <td class="text-end">{{ r.times_used }}</td>
+          <td>{% if r.is_active %}<span class="badge text-bg-success">active</span>{% else %}<span class="badge text-bg-secondary">inactive</span>{% endif %}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.edit_lookup', kind=kind, item_id=r.id) }}">Edit</a>
+            <form class="d-inline" method="post" action="{{ url_for('admin.toggle_lookup', kind=kind, item_id=r.id) }}">
+              <input type="hidden" name="active" value="{{ '0' if r.is_active else '1' }}">
+              <button class="btn btn-sm btn-outline-secondary" type="submit">{{ 'Deactivate' if r.is_active else 'Activate' }}</button>
+            </form>
+            <form class="d-inline" method="post" action="{{ url_for('admin.delete_lookup', kind=kind, item_id=r.id) }}" onsubmit="return confirm('Delete “{{ r.name }}”? If it is used, it will be deactivated instead.');">
+              <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="small text-muted">Only active values are offered in the forms. A value that is already used cannot be deleted, so it is deactivated instead and existing records keep it.</p>
+  </div>
+
+  <div class="col-lg-4">
+    <form method="post" class="card card-body" novalidate>
+      <h2 class="h5 mb-3">Add {{ info.singular }}</h2>
+      {{ input("name", "Name", form, errors, attrs='maxlength="50"') }}
+      {{ input("description", "Description", form, errors, required=False, attrs='maxlength="255"') }}
+      <div><button class="btn btn-primary" type="submit">Add</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

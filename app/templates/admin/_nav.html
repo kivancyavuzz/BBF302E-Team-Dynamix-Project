@@ -1,0 +1,13 @@
+{% set tabs = [("admin.dashboard", "Statistics", {}), ("admin.users", "Users", {}),
+                ("admin.currencies", "Currencies", {}),
+                ("admin.lookups", "Expense categories", {"kind": "categories"}),
+                ("admin.lookups", "Activity types", {"kind": "activity-types"})] %}
+<ul class="nav nav-tabs mb-4">
+  {% for endpoint, label, args in tabs %}
+    {% set here = request.endpoint == endpoint and (not args or request.view_args.get('kind') == args.kind)
+                  or (endpoint == 'admin.users' and request.endpoint == 'admin.user_detail')
+                  or (endpoint == 'admin.currencies' and request.endpoint == 'admin.edit_currency')
+                  or (endpoint == 'admin.lookups' and request.endpoint == 'admin.edit_lookup' and request.view_args.get('kind') == args.kind) %}
+    <li class="nav-item"><a class="nav-link {% if here %}active{% endif %}" href="{{ url_for(endpoint, **args) }}">{{ label }}</a></li>
+  {% endfor %}
+</ul>
