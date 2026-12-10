@@ -25,7 +25,8 @@ balances, settlement suggestions and payments between members.
 ## Repository structure
 
 ```
-app/                  Flask application (blueprints: main, auth, account, admin, trips)
+app/                  Flask application (blueprints: main, auth, account, admin, trips,
+                      payments, notifications)
   templates/          Jinja2 templates
   db.py               psycopg2 connection and raw SQL helpers
 docs/                 milestone reports and the ER diagram
@@ -143,4 +144,41 @@ to `Europe/Istanbul`, so times without a zone mean the same in psql and in Flask
 Constraint tests for the trips tables (all changes are rolled back):
 ```
 psql -U postgres -d team_dynamix -f sql/tests/02_burak_constraint_tests.sql
+```
+
+## Payments, balances and notifications (FR-21 - FR-24)
+
+Log in and open **My money** in the menu, or **Balances & payments** on a trip page.
+
+- **Balances & payments of a trip** (`/payments/trip/<id>`, FR-23): the balance table of
+  every member (Q-01: paid expenses − own share + payments sent − payments received, in the
+  trip's base currency, only confirmed payments count) and the settlement suggestions
+  (Q-02: who should pay whom, at most members − 1 payments). *I paid this* next to a
+  suggestion opens the payment form already filled in.
+- **Record a payment** (FR-21): receiver, amount, currency, date, method and note. The form
+  is checked in Flask (positive amount with at most two decimals, no future date, the receiver
+  must be an active member) and the database CHECKs stay as the last line of defence. A
+  payment in another currency gets the exchange rate of that moment (NFR-10). The payment
+  starts as *pending* and the receiver is notified in the same transaction. The payer can
+  **edit** or **withdraw** it while it is pending; confirmed and rejected payments stay in
+  the history.
+- **Confirm / reject** (FR-22): only the receiver can answer, only once; one SQL statement
+  changes the status and notifies the payer. A rejected payment never changes a balance.
+- **My money** (`/payments/`): payments to confirm, open balances in all trips with the
+  total in TRY, and my payments that still wait. After 3 days the payer can send a
+  **reminder** (at most one a day per trip). Archived trips are read-only.
+- **Notifications** (`/notifications/`, FR-24): the bell in the menu shows the unread count.
+  The inbox filters by unread and type, pages 20 at a time; *Open* marks a notification read
+  and goes to the page it is about. *Mark all as read*, *Delete* and *Delete read* clean up.
+  Other modules create notifications with `notify(cur, user_id, trip_id, type, message)`
+  from `app/notifications`, inside their own transaction.
+
+Every query filters on the logged-in user, so a user only sees and changes their own
+payments and notifications; non-members of a trip get 404.
+SQL: `app/payments/sql.py`, `app/notifications/sql.py`, routes: `app/payments/routes.py`,
+`app/notifications/routes.py`.
+
+Constraint tests for payments and notifications (all changes are rolled back):
+```
+psql -U postgres -d team_dynamix -f sql/tests/05_omer_constraint_tests.sql
 ```
