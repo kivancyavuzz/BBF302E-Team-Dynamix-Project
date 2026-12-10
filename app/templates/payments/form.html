@@ -12,7 +12,8 @@
         <li class="breadcrumb-item active" aria-current="page">Edit payment</li>
       </ol>
     </nav>
-    <h1 class="h3 mb-3">Edit payment</h1>
+    <h1 class="h3 mb-1">Edit payment</h1>
+    <p class="text-muted mb-3">Paid by <strong>{{ payment.payer }}</strong>{% if payment.payer_id != session.user_id %} · you change it as an organizer of the trip; {{ payment.payer }} is notified{% endif %}.</p>
     <form method="post" class="card card-body" novalidate>
       {{ payment_fields(form, errors, receivers, currencies, methods) }}
       <p class="small text-muted mt-3 mb-2">You can change a payment until the receiver answers it. The receiver is notified again.</p>

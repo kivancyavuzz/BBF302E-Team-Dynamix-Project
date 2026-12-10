@@ -1,4 +1,4 @@
-"""Raw SQL of the notifications module (owner: Ömer Faruk Güveloğlu, FR-24).
+"""Raw SQL of the notifications module (owner: Ömer Faruk Güveloğlu, FR-25).
 
 The Flask version of the notifications part of
 sql/crud/05_omer_payments_notifications_crud.sql. Every statement filters on

@@ -1,9 +1,10 @@
 """Payments and balances module (owner: Ömer Faruk Güveloğlu).
 
-FR-21 record, edit and withdraw a payment to another member,
-FR-22 the receiver confirms or rejects it (only confirmed payments change
-balances), FR-23 balances of a trip (Q-01) and settlement suggestions (Q-02),
-plus a "My money" page with the user's balances in all trips.
+FR-21 balances of a trip (Q-01), FR-22 settlement suggestions (Q-02),
+FR-23 record a payment to another member; the receiver confirms or rejects it
+(only confirmed payments change balances), FR-24 the payer or an organizer
+edits or withdraws a pending payment, FR-25 reminders for payments waiting
+too long, and the "My money" page with the user's balances in all trips (Q-12).
 All SQL is in sql.py; a change and its notification run in one transaction.
 """
 
@@ -40,7 +41,8 @@ def load_trip(trip_id):
 
 
 def load_payment(payment_id):
-    """A payment of which the user is the payer or the receiver, else 404."""
+    """A payment of which the user is the payer, the receiver or an organizer
+    of its trip, else 404."""
     payment = query(sql.PAYMENT_ONE, {"payment_id": payment_id, "user_id": _uid()}, one=True)
     if payment is None:
         abort(404)
@@ -65,8 +67,13 @@ def payments_to_confirm():
 
 
 # ---------------------------------------------------------------------------
-# Form reading and validation (FR-21)
+# Form reading and validation (FR-23)
 # ---------------------------------------------------------------------------
+def can_change(payment):
+    """FR-24: the payer or an organizer of the trip may edit / withdraw."""
+    return payment["payer_id"] == _uid() or payment["i_am_organizer"]
+
+
 def _read_form(receivers, currencies):
     form = {k: request.form.get(k, "").strip()
             for k in ("receiver_id", "amount", "currency_code", "payment_date", "method", "note")}
@@ -130,21 +137,23 @@ def _db_error(exc):
 
 
 # ---------------------------------------------------------------------------
-# "My money": balances in all trips, payments to answer, payments sent
+# "My money": balances in all trips (Q-12), payments to answer, payments sent
 # ---------------------------------------------------------------------------
 @bp.route("/")
 @login_required
 def index():
+    # Q-12: balances in all trips, converted to the user's preferred currency.
     balances = query(sql.MY_BALANCES, {"user_id": _uid()})
+    currency = query(sql.PREFERRED_CURRENCY, {"user_id": _uid()}, one=True)["preferred_currency"]
     to_confirm = query(sql.TO_CONFIRM, {"user_id": _uid()})
     sent = query(sql.SENT_PENDING, {"user_id": _uid()})
-    total_try = balances[0]["total_try"] if balances else Decimal(0)
+    total = balances[0]["total_pref"] if balances else Decimal(0)
     return render_template("payments/index.html", balances=balances, to_confirm=to_confirm,
-                           sent=sent, total_try=total_try, methods=METHODS)
+                           sent=sent, total=total, currency=currency, methods=METHODS)
 
 
 # ---------------------------------------------------------------------------
-# FR-23  Balances (Q-01), settlement (Q-02) and the payments of one trip
+# FR-21 / FR-22  Balances (Q-01), settlement (Q-02) and the payments of one trip
 # ---------------------------------------------------------------------------
 def _render_trip(trip, form=None, errors=None, status_code=200):
     status = request.args.get("status", "")
@@ -187,7 +196,7 @@ def create(trip_id):
     form, errors, values = _read_form(receivers, currencies)
     if not errors:
         try:
-            # The payment and the receiver's notification in one transaction.
+            # FR-23: the payment and the receiver's notification in one transaction.
             with transaction() as cur:
                 cur.execute(sql.PAYMENT_INSERT, dict(values, trip_id=trip_id))
                 row = cur.fetchone()
@@ -215,18 +224,20 @@ def create(trip_id):
 
 
 # ---------------------------------------------------------------------------
-# FR-21  Edit / withdraw a pending payment (payer only)
+# FR-24  Edit / withdraw a pending payment (payer or organizer of the trip)
 # ---------------------------------------------------------------------------
 @bp.route("/<int:payment_id>/edit", methods=["GET", "POST"])
 @login_required
 def edit(payment_id):
     payment = load_payment(payment_id)
-    if payment["payer_id"] != _uid():
+    if not can_change(payment):
         abort(403)
     if payment["status"] != "pending" or payment["trip_status"] != "active":
         flash("Only pending payments of active trips can be changed.", "warning")
         return redirect(url_for("payments.trip", trip_id=payment["trip_id"]) + "#history")
-    receivers = query(sql.RECEIVERS, {"trip_id": payment["trip_id"], "user_id": _uid()})
+    # Anybody in the trip except the payer can be the receiver.
+    receivers = query(sql.RECEIVERS, {"trip_id": payment["trip_id"],
+                                      "user_id": payment["payer_id"]})
     currencies = query(sql.CURRENCIES, {"base": payment["base_currency"]})
     errors = {}
     if request.method == "POST":
@@ -241,6 +252,11 @@ def edit(payment_id):
                                f"{session['full_name']} changed a payment to you: "
                                f"{row['amount']} {row['currency_code']} in "
                                f"“{payment['trip_name']}”. Please confirm or reject it.")
+                        if row["payer_id"] != _uid():   # an organizer changed it
+                            notify(cur, row["payer_id"], row["trip_id"], "payment_status",
+                                   f"{session['full_name']} (organizer) changed your payment "
+                                   f"to {row['amount']} {row['currency_code']} in "
+                                   f"“{payment['trip_name']}”.")
             except (psycopg2.errors.CheckViolation, psycopg2.errors.ForeignKeyViolation,
                     psycopg2.errors.NumericValueOutOfRange) as exc:
                 field, message = _db_error(exc)
@@ -257,6 +273,8 @@ def edit(payment_id):
                 "currency_code": payment["currency_code"],
                 "payment_date": payment["payment_date"].isoformat(),
                 "method": payment["method"], "note": payment["note"] or ""}
+    if request.method == "POST":
+        flash("The payment was not saved. Check the form below.", "danger")
     return render_template("payments/form.html", payment=payment, form=form, errors=errors,
                            receivers=receivers, currencies=currencies,
                            methods=METHODS), 400 if errors else 200
@@ -266,15 +284,17 @@ def edit(payment_id):
 @login_required
 def withdraw(payment_id):
     payment = load_payment(payment_id)
-    if payment["payer_id"] != _uid():
+    if not can_change(payment):
         abort(403)
     with transaction() as cur:
         cur.execute(sql.PAYMENT_DELETE, {"payment_id": payment_id, "user_id": _uid()})
         row = cur.fetchone()
         if row:
-            notify(cur, row["receiver_id"], row["trip_id"], "payment_status",
-                   f"{session['full_name']} withdrew the payment of {row['amount']} "
-                   f"{row['currency_code']} in “{payment['trip_name']}”.")
+            message = (f"{session['full_name']} withdrew the payment of {row['amount']} "
+                       f"{row['currency_code']} from {payment['payer']} to "
+                       f"{payment['receiver']} in “{payment['trip_name']}”.")
+            for to_user in {row["receiver_id"], row["payer_id"]} - {_uid()}:
+                notify(cur, to_user, row["trip_id"], "payment_status", message)
     if row:
         flash("Payment withdrawn.", "success")
     else:
@@ -283,7 +303,7 @@ def withdraw(payment_id):
 
 
 # ---------------------------------------------------------------------------
-# FR-22  Confirm / reject (receiver only)
+# FR-23  Confirm / reject (receiver only)
 # ---------------------------------------------------------------------------
 def _respond(payment_id, status):
     payment = load_payment(payment_id)
@@ -316,6 +336,7 @@ def reject(payment_id):
     return _respond(payment_id, "rejected")
 
 
+# FR-25  Reminder for a payment waiting more than 3 days
 @bp.route("/<int:payment_id>/remind", methods=["POST"])
 @login_required
 def remind(payment_id):

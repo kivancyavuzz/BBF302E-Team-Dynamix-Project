@@ -7,9 +7,9 @@
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-lg-4">
     <div class="card card-body py-2">
-      <div class="text-muted small">Total over all trips (TRY)</div>
-      <div class="h4 mb-0">{{ balance_cell(total_try, 'TRY') }}</div>
-      <div class="small text-muted">{% if total_try > 0 %}the others owe you{% elif total_try < 0 %}you owe the others{% else %}you are settled up{% endif %}</div>
+      <div class="text-muted small">Total over all trips ({{ currency }}, Q-12)</div>
+      <div class="h4 mb-0">{{ balance_cell(total, currency) }}</div>
+      <div class="small text-muted">{% if total > 0 %}the others owe you{% elif total < 0 %}you owe the others{% else %}you are settled up{% endif %} · in your preferred currency (<a href="{{ url_for('account.profile') }}">change</a>)</div>
     </div>
   </div>
   <div class="col-6 col-lg-4">
@@ -64,7 +64,7 @@
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
       <thead class="table-light"><tr>
-        <th class="ps-3">Trip</th><th class="text-end">Balance</th><th class="text-end">In TRY</th><th class="text-end pe-3"></th>
+        <th class="ps-3">Trip</th><th class="text-end">Balance</th><th class="text-end">In {{ currency }}</th><th class="text-end pe-3"></th>
       </tr></thead>
       <tbody>
       {% for b in balances %}
@@ -72,7 +72,7 @@
           <td class="ps-3">{{ b.trip }}{% if b.status == 'archived' %} <span class="badge text-bg-dark">archived</span>{% endif %}
             {% if b.to_confirm %}<span class="badge text-bg-warning ms-1">{{ b.to_confirm }} to confirm</span>{% endif %}</td>
           <td class="text-end">{{ balance_cell(b.balance, b.base_currency) }}</td>
-          <td class="text-end">{{ money(b.balance_try, sign=True) }}</td>
+          <td class="text-end">{{ money(b.balance_pref, sign=True) }}</td>
           <td class="text-end pe-3"><a class="btn btn-outline-primary btn-sm" href="{{ url_for('payments.trip', trip_id=b.trip_id) }}#settle">Settle</a></td>
         </tr>
       {% endfor %}

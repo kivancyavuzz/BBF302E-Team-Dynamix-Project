@@ -1,4 +1,4 @@
-"""Notifications module (owner: Ömer Faruk Güveloğlu, FR-24).
+"""Notifications module (owner: Ömer Faruk Güveloğlu, FR-25).
 
 Other modules create notifications with notify(), inside their own
 transaction, so the event and its notification are saved together:

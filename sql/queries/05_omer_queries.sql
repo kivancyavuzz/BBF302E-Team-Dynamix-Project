@@ -1,8 +1,8 @@
 -- Team Dynamix - BBF 302E
 -- Owner: Ömer Faruk Güveloğlu
--- Complex queries planned in Milestone 2 (Section 9): Q-01, Q-02
--- plus a user's balances across all trips and the payments waiting too long
--- for confirmation (reminder notifications).
+-- Complex queries planned in Milestone 2 (Section 9): Q-01 (FR-21), Q-02 (FR-22),
+-- Q-12 (a user's balances across all trips) and the payments waiting too long
+-- for confirmation (reminder notifications, FR-25).
 --
 -- Run: psql -U postgres -d team_dynamix -f sql/queries/05_omer_queries.sql
 -- In Flask, :trip_id / :user_id become psycopg2 %s placeholders.
@@ -143,24 +143,28 @@ WHERE LEAST(d.cum_end, c.cum_end) - GREATEST(d.cum_end - d.amount, c.cum_end - c
 ORDER BY amount DESC;
 
 -- ---------------------------------------------------------------------
--- A user's balances across all trips ("my money" page)
+-- Q-12  A user's balances across all trips ("My money" page)
 -- Correlated subqueries per trip; HAVING keeps only trips that are not
--- settled; a window function adds the user's total over all trips in TRY
--- (each trip's balance converted with the base currency's rate_to_try).
+-- settled; two joins to currencies convert each trip's balance to the
+-- user's preferred currency (base rate_to_try / preferred rate_to_try) and
+-- a window function adds the user's total over all trips.
 -- ---------------------------------------------------------------------
-\echo '\nOpen balances of the user in all trips'
+\echo '\nQ-12 Open balances of the user in all trips (in the preferred currency)'
 SELECT t.name AS trip,
        t.status,
-       ROUND(SUM(b.net), 2)                                  AS balance,
+       ROUND(SUM(b.net), 2)                                       AS balance,
        t.base_currency,
-       ROUND(SUM(b.net) * c.rate_to_try, 2)                  AS balance_try,
-       ROUND(SUM(SUM(b.net) * c.rate_to_try) OVER (), 2)     AS total_try,
+       ROUND(SUM(b.net) * c.rate_to_try / pc.rate_to_try, 2)      AS balance_pref,
+       ROUND(SUM(SUM(b.net) * c.rate_to_try / pc.rate_to_try) OVER (), 2) AS total_pref,
+       u.preferred_currency,
        (SELECT COUNT(*) FROM payments p
         WHERE p.trip_id = t.trip_id AND p.receiver_id = :user_id
           AND p.status = 'pending')                          AS to_confirm
 FROM trip_members m
-JOIN trips t      ON t.trip_id = m.trip_id
-JOIN currencies c ON c.currency_code = t.base_currency
+JOIN trips t       ON t.trip_id = m.trip_id
+JOIN currencies c  ON c.currency_code = t.base_currency
+JOIN users u       ON u.user_id = m.user_id
+JOIN currencies pc ON pc.currency_code = u.preferred_currency
 CROSS JOIN LATERAL (
     SELECT COALESCE((SELECT SUM(e.amount * e.exchange_rate) FROM expenses e
                      WHERE e.trip_id = m.trip_id AND e.paid_by = m.user_id), 0)
@@ -175,7 +179,8 @@ CROSS JOIN LATERAL (
                        AND p.status = 'confirmed'), 0) AS net
 ) b
 WHERE m.user_id = :user_id
-GROUP BY t.trip_id, t.name, t.status, t.base_currency, c.rate_to_try
+GROUP BY t.trip_id, t.name, t.status, t.base_currency, c.rate_to_try,
+         pc.rate_to_try, u.preferred_currency
 HAVING ABS(SUM(b.net)) >= 0.01
     OR (SELECT COUNT(*) FROM payments p
         WHERE p.trip_id = t.trip_id AND p.receiver_id = :user_id AND p.status = 'pending') > 0

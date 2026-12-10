@@ -169,11 +169,16 @@ JOIN users u ON u.user_id = p.payer_id
 WHERE p.receiver_id = :receiver_id AND p.status = 'pending'
 ORDER BY p.created_at;
 
--- UPDATE (edit): the payer corrects the amount. Only the payer may edit,
--- and only while the payment is still pending.
+-- UPDATE (edit, FR-24): the payer corrects the amount. The payer or an
+-- organizer of the trip may edit, and only while the payment is still pending.
+-- (:payer_id is the user doing the change; in Flask it is the logged-in user.)
 UPDATE payments
 SET amount = :full_amount, note = 'Paying back my share (corrected).'
-WHERE payment_id = :new_payment_id AND payer_id = :payer_id AND status = 'pending'
+WHERE payment_id = :new_payment_id AND status = 'pending'
+  AND (payer_id = :payer_id
+       OR EXISTS (SELECT 1 FROM trip_members o
+                  WHERE o.trip_id = payments.trip_id AND o.user_id = :payer_id
+                    AND o.member_role = 'organizer'))
 RETURNING payment_id, amount, note;
 
 -- UPDATE (confirm): only the receiver may confirm, and only a pending payment.
@@ -218,10 +223,15 @@ ROLLBACK TO SAVEPOINT bad_status;
 SELECT user_id, full_name, balance AS balance_after
 FROM demo_balances WHERE user_id IN (:payer_id, :receiver_id) ORDER BY balance;
 
--- DELETE: the payer withdraws a payment. Only a pending payment can be
--- deleted; the confirmed one is part of the balance history - 0 rows.
+-- DELETE (FR-24): the payer (or an organizer) withdraws a payment. Only a
+-- pending payment can be deleted; the confirmed one is part of the balance
+-- history - 0 rows. A mistake is corrected with a payment in the other direction.
 DELETE FROM payments
-WHERE payment_id = :new_payment_id AND payer_id = :payer_id AND status = 'pending'
+WHERE payment_id = :new_payment_id AND status = 'pending'
+  AND (payer_id = :payer_id
+       OR EXISTS (SELECT 1 FROM trip_members o
+                  WHERE o.trip_id = payments.trip_id AND o.user_id = :payer_id
+                    AND o.member_role = 'organizer'))
 RETURNING payment_id;
 
 -- DELETE a pending payment: a new one is recorded and withdrawn again.
@@ -230,7 +240,11 @@ INSERT INTO payments (trip_id, payer_id, receiver_id, amount, currency_code,
 VALUES (:trip_id, :payer_id, :receiver_id, 30.00, :'base_currency', 1, CURRENT_DATE, 'card')
 RETURNING payment_id AS withdrawn_id \gset
 DELETE FROM payments
-WHERE payment_id = :withdrawn_id AND payer_id = :payer_id AND status = 'pending'
+WHERE payment_id = :withdrawn_id AND status = 'pending'
+  AND (payer_id = :payer_id
+       OR EXISTS (SELECT 1 FROM trip_members o
+                  WHERE o.trip_id = payments.trip_id AND o.user_id = :payer_id
+                    AND o.member_role = 'organizer'))
 RETURNING payment_id, amount, status;
 
 -- DELETE of a trip that has payments is refused by ON DELETE RESTRICT on

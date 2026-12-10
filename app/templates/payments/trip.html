@@ -4,6 +4,7 @@
 {% block content %}
 {% set active = trip.status == 'active' %}
 {% set uid = session.user_id %}
+{% set organizer = trip.my_role == 'organizer' %}
 <nav aria-label="breadcrumb">
   <ol class="breadcrumb small">
     <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
@@ -25,7 +26,7 @@
 
 {# ------------------------------------------------------------- Q-01 #}
 <section id="balances" class="mb-4">
-  <h2 class="h5">Balances <span class="text-muted small fw-normal">(Q-01)</span></h2>
+  <h2 class="h5">Balances <span class="text-muted small fw-normal">(FR-21, Q-01)</span></h2>
   <div class="card">
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
@@ -57,7 +58,7 @@
 
 {# ------------------------------------------------------------- Q-02 #}
 <section id="settle" class="mb-4">
-  <h2 class="h5">Who should pay whom <span class="text-muted small fw-normal">(Q-02)</span></h2>
+  <h2 class="h5">Who should pay whom <span class="text-muted small fw-normal">(FR-22, Q-02)</span></h2>
   {% if suggestions %}
   <div class="card">
     <ul class="list-group list-group-flush">
@@ -81,7 +82,7 @@
   {% endif %}
 </section>
 
-{# ---------------------------------------------------------- FR-21 new #}
+{# ---------------------------------------------------------- FR-23 new #}
 {% if active %}
 <section id="new" class="mb-4">
   <h2 class="h5">Record a payment</h2>
@@ -99,7 +100,7 @@
 </section>
 {% endif %}
 
-{# ----------------------------------------------------- history / FR-22 #}
+{# ---------------------------------------- history / FR-23, FR-24 #}
 <section id="history" class="mb-4">
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
     <h2 class="h5 mb-0">Payments</h2>
@@ -136,7 +137,7 @@
                 <form class="d-inline" method="post" action="{{ url_for('payments.reject', payment_id=p.payment_id) }}" onsubmit="return confirm('Reject this payment? It will not count in the balances.');">
                   <button class="btn btn-outline-danger btn-sm" type="submit">Reject</button>
                 </form>
-              {% elif p.payer_id == uid %}
+              {% elif p.payer_id == uid or organizer %}
                 <a class="btn btn-link btn-sm px-1" href="{{ url_for('payments.edit', payment_id=p.payment_id) }}">Edit</a>
                 <form class="d-inline" method="post" action="{{ url_for('payments.withdraw', payment_id=p.payment_id) }}" onsubmit="return confirm('Withdraw this payment?');">
                   <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Withdraw</button>
@@ -153,5 +154,6 @@
   {% else %}
     <p class="text-muted">No {{ status ~ ' ' if status }}payments yet.</p>
   {% endif %}
+  <p class="small text-muted mt-2">A pending payment can be edited or withdrawn by its payer{% if organizer %} or by you as an organizer{% endif %}. A confirmed payment is never changed: a mistake is corrected with a new payment in the other direction.</p>
 </section>
 {% endblock %}

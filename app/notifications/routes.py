@@ -1,4 +1,4 @@
-"""Notifications pages (owner: Ömer Faruk Güveloğlu, FR-24).
+"""Notifications pages (owner: Ömer Faruk Güveloğlu, FR-25).
 
 The bell in the navigation bar, the inbox with filters and paging, opening a
 notification (marks it read and goes to the page it is about), mark all as

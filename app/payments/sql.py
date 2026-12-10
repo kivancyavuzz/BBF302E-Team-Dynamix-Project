@@ -1,7 +1,8 @@
 """Raw SQL of the payments module (owner: Ömer Faruk Güveloğlu).
 
-FR-21 record a payment, FR-22 confirm / reject it, FR-23 balances and
-settlement suggestions (Q-01, Q-02). Every statement is the Flask version of
+FR-21 balances of a trip (Q-01), FR-22 settlement suggestions (Q-02),
+FR-23 record a payment and confirm / reject it, FR-24 edit or withdraw a
+pending payment (payer or organizer), Q-12 the user's balances in all trips. Every statement is the Flask version of
 sql/crud/05_omer_payments_notifications_crud.sql or sql/queries/05_omer_queries.sql:
 psql variables became psycopg2 placeholders (%(name)s), values are never put
 into the SQL text (NFR-03).
@@ -55,7 +56,7 @@ ORDER BY u.full_name
 """
 
 # ---------------------------------------------------------------------------
-# Q-01  Member balances of a trip (FR-23)
+# Q-01  Member balances of a trip (FR-21)
 # Four derived tables, each GROUP BY member: paid expenses, own shares,
 # confirmed payments sent and received. LEFT JOINs from trip_members keep the
 # members who have none of them (0). CASE turns the sign into a label.
@@ -95,7 +96,7 @@ ORDER BY balance DESC, u.full_name
 """
 
 # ---------------------------------------------------------------------------
-# Q-02  Settlement suggestions: who should pay whom (FR-23)
+# Q-02  Settlement suggestions: who should pay whom (FR-22)
 # CTEs compute the balances; window functions (SUM ... OVER) line the debtors
 # and the creditors up on a number line by cumulative amount. A self-join on
 # overlapping intervals pairs them: the overlap is the amount to pay. This
@@ -160,20 +161,27 @@ WHERE p.trip_id = %(trip_id)s
 ORDER BY p.created_at DESC, p.payment_id DESC
 """
 
-# One payment with its trip; only its payer or receiver may see it.
-PAYMENT_ONE = """
+# Is the logged-in user an organizer of the payment's trip (FR-24)?
+_ORGANIZER = """EXISTS (SELECT 1 FROM trip_members o
+               WHERE o.trip_id = {p}.trip_id AND o.user_id = %(user_id)s
+                 AND o.member_role = 'organizer')"""
+
+# One payment with its trip; its payer, its receiver and the trip's organizers
+# may see it.
+PAYMENT_ONE = f"""
 SELECT p.*, t.name AS trip_name, t.status AS trip_status, t.base_currency,
-       payer.full_name AS payer, receiver.full_name AS receiver
+       payer.full_name AS payer, receiver.full_name AS receiver,
+       {_ORGANIZER.format(p='p')} AS i_am_organizer
 FROM payments p
 JOIN trips t        ON t.trip_id        = p.trip_id
 JOIN users payer    ON payer.user_id    = p.payer_id
 JOIN users receiver ON receiver.user_id = p.receiver_id
 WHERE p.payment_id = %(payment_id)s
-  AND %(user_id)s IN (p.payer_id, p.receiver_id)
+  AND (%(user_id)s IN (p.payer_id, p.receiver_id) OR {_ORGANIZER.format(p='p')})
 """
 
 # ---------------------------------------------------------------------------
-# FR-21  CREATE: the logged-in user records a payment to another member.
+# FR-23  CREATE: the logged-in user records a payment to another member.
 # INSERT ... SELECT creates the row only if the trip is active and both users
 # are members (a foreign key alone cannot check membership). The exchange
 # rate to the trip's base currency is fixed at recording time from the
@@ -198,9 +206,11 @@ RETURNING payment_id, receiver_id, amount, currency_code, exchange_rate,
           ROUND(amount * exchange_rate, 2) AS in_base
 """
 
-# UPDATE (edit): only the payer, only while the payment is pending, only in an
-# active trip. The exchange rate is recalculated for the (new) currency.
-PAYMENT_UPDATE = """
+# FR-24  UPDATE (edit): the payer or an organizer of the trip, only while the
+# payment is pending, only in an active trip. A confirmed payment is never
+# changed; a mistake is corrected with a new payment in the other direction.
+# The exchange rate is recalculated for the (new) currency.
+PAYMENT_UPDATE = f"""
 UPDATE payments p
 SET receiver_id   = %(receiver_id)s,
     amount        = %(amount)s,
@@ -212,16 +222,18 @@ SET receiver_id   = %(receiver_id)s,
 FROM trips t
 JOIN currencies base_cur ON base_cur.currency_code = t.base_currency
 JOIN currencies pay_cur  ON pay_cur.currency_code  = %(currency_code)s
-WHERE p.payment_id = %(payment_id)s AND p.payer_id = %(user_id)s
+WHERE p.payment_id = %(payment_id)s
+  AND (p.payer_id = %(user_id)s OR {_ORGANIZER.format(p='p')})
   AND p.status = 'pending'
   AND t.trip_id = p.trip_id AND t.status = 'active'
+  AND %(receiver_id)s <> p.payer_id
   AND EXISTS (SELECT 1 FROM trip_members m JOIN users u ON u.user_id = m.user_id
               WHERE m.trip_id = p.trip_id AND m.user_id = %(receiver_id)s AND u.is_active)
-RETURNING p.payment_id, p.trip_id, p.receiver_id, p.amount, p.currency_code
+RETURNING p.payment_id, p.trip_id, p.payer_id, p.receiver_id, p.amount, p.currency_code
 """
 
 # ---------------------------------------------------------------------------
-# FR-22  UPDATE (confirm / reject): only the receiver, only a pending payment.
+# FR-23  UPDATE (confirm / reject): only the receiver, only a pending payment.
 # One statement with a data-modifying CTE: the changed row is used to notify
 # the payer, so both happen together or not at all. A second click changes
 # 0 rows and notifies nobody.
@@ -247,36 +259,41 @@ JOIN users u ON u.user_id = a.receiver_id
 RETURNING trip_id
 """
 
-# DELETE (withdraw): the payer takes back a payment that is still pending.
-# Confirmed and rejected payments are part of the history and stay.
-PAYMENT_DELETE = """
+# FR-24  DELETE (withdraw): the payer or an organizer takes back a payment that
+# is still pending. Confirmed and rejected payments are part of the history and stay.
+PAYMENT_DELETE = f"""
 DELETE FROM payments p
 USING trips t
-WHERE p.payment_id = %(payment_id)s AND p.payer_id = %(user_id)s
+WHERE p.payment_id = %(payment_id)s
+  AND (p.payer_id = %(user_id)s OR {_ORGANIZER.format(p='p')})
   AND p.status = 'pending'
   AND t.trip_id = p.trip_id AND t.status = 'active'
-RETURNING p.payment_id, p.trip_id, p.receiver_id, p.amount, p.currency_code
+RETURNING p.payment_id, p.trip_id, p.payer_id, p.receiver_id, p.amount, p.currency_code
 """
 
 # ---------------------------------------------------------------------------
-# "My money" page: the user's balances across all trips.
-# A LATERAL subquery computes the balance per trip; the filter keeps trips that
-# are not settled or have payments to answer; a window function adds the
-# user's total over all trips in TRY (each balance converted with the base
-# currency's rate_to_try).
+# Q-12  The user's balances across all trips ("My money" page)
+# A LATERAL subquery computes the balance per trip in the trip's base currency;
+# two joins to currencies convert it to the user's preferred currency
+# (base rate_to_try / preferred rate_to_try). The filter keeps trips that are
+# not settled or have payments to answer; a window function adds the total
+# over all trips.
 # ---------------------------------------------------------------------------
 MY_BALANCES = f"""
-SELECT *, ROUND(SUM(balance_try) OVER (), 2) AS total_try
+SELECT *, ROUND(SUM(balance_pref) OVER (), 2) AS total_pref
 FROM (
     SELECT t.trip_id, t.name AS trip, t.status, t.start_date, t.base_currency,
-           ROUND(b.net, 2)                 AS balance,
-           ROUND(b.net * c.rate_to_try, 2) AS balance_try,
+           me.preferred_currency,
+           ROUND(b.net, 2)                                         AS balance,
+           ROUND(b.net * base_cur.rate_to_try / pref_cur.rate_to_try, 2) AS balance_pref,
            (SELECT COUNT(*) FROM payments p
             WHERE p.trip_id = t.trip_id AND p.receiver_id = m.user_id
-              AND p.status = 'pending')    AS to_confirm
+              AND p.status = 'pending')                            AS to_confirm
     FROM trip_members m
-    JOIN trips t      ON t.trip_id = m.trip_id
-    JOIN currencies c ON c.currency_code = t.base_currency
+    JOIN users me           ON me.user_id = m.user_id
+    JOIN trips t            ON t.trip_id = m.trip_id
+    JOIN currencies base_cur ON base_cur.currency_code = t.base_currency
+    JOIN currencies pref_cur ON pref_cur.currency_code = me.preferred_currency
     CROSS JOIN LATERAL (SELECT {NET.format(m='m')} AS net) b
     WHERE m.user_id = %(user_id)s
 ) q
@@ -284,7 +301,12 @@ WHERE ABS(balance) >= 0.01 OR to_confirm > 0
 ORDER BY start_date DESC
 """
 
-# Payments waiting for the user's answer (FR-22), oldest first.
+# The user's preferred currency (header of the "My money" page).
+PREFERRED_CURRENCY = """
+SELECT preferred_currency FROM users WHERE user_id = %(user_id)s
+"""
+
+# Payments waiting for the user's answer (FR-23), oldest first.
 TO_CONFIRM = """
 SELECT p.payment_id, p.trip_id, t.name AS trip, t.status AS trip_status,
        u.full_name AS payer, p.amount, p.currency_code,
@@ -318,7 +340,7 @@ WHERE p.payer_id = %(user_id)s AND p.status = 'pending'
 ORDER BY p.created_at
 """
 
-# Reminder: one notification to the receiver, written only if the payment is
+# Reminder (FR-25): one notification to the receiver, written only if the payment is
 # still pending, older than 3 days and nobody reminded them in the last day.
 REMIND = """
 INSERT INTO notifications (user_id, trip_id, notif_type, message)
