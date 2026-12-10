@@ -13,6 +13,23 @@ bp = Blueprint("auth", __name__)
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
+@bp.before_app_request
+def refresh_session_user():
+    """Re-read the logged-in user on every request (NFR-02), so a role change or
+    a deactivation by the admin takes effect at once, not only at the next login."""
+    if "user_id" not in session or request.endpoint == "static":
+        return None
+    user = query("SELECT full_name, system_role, is_active FROM users WHERE user_id = %s",
+                 (session["user_id"],), one=True)
+    if user is None or not user["is_active"]:
+        session.clear()
+        flash("Your account is no longer active. Please contact an admin.", "warning")
+        return redirect(url_for("auth.login"))
+    session["full_name"] = user["full_name"]
+    session["system_role"] = user["system_role"]
+    return None
+
+
 @bp.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
