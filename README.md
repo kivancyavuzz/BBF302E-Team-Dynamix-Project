@@ -26,7 +26,7 @@ balances, settlement suggestions and payments between members.
 
 ```
 app/                  Flask application (blueprints: main, auth, account, admin, trips,
-                      expenses, payments, notifications)
+                      activities, expenses, payments, notifications)
   templates/          Jinja2 templates
   db.py               psycopg2 connection and raw SQL helpers
 docs/                 milestone reports and the ER diagram
@@ -144,6 +144,57 @@ to `Europe/Istanbul`, so times without a zone mean the same in psql and in Flask
 Constraint tests for the trips tables (all changes are rolled back):
 ```
 psql -U postgres -d team_dynamix -f sql/tests/02_burak_constraint_tests.sql
+```
+
+## Activities, daily plan and reservations (FR-11 - FR-15)
+
+Open any trip and click **Daily plan**, **Activities** or **Reservations**; the three
+pages share one tab bar (`/activities/trip/<id>/plan`, `/activities/trip/<id>`,
+`/activities/trip/<id>/reservations`).
+
+- **Activities** (`/activities/trip/<id>`, FR-11, FR-12): the activities of the trip
+  grouped by day, with type, time, location, estimated cost per person and the
+  number of members going / maybe / not going (`COUNT(*) FILTER`). Filter by type
+  and day. The most popular activities, those at least half of the members are
+  going to, are listed on top (Q-06).
+- **Add, edit, delete** (`/activities/trip/<id>/new`, `/activities/<aid>/edit`,
+  `/activities/<aid>/delete`, FR-11): any member of an active trip adds an
+  activity and is marked as going in the same transaction. The day must lie within
+  the trip and the end time after the start time (checked in Flask and by the
+  `CHECK` constraint). Only the member who added an activity or an organizer can
+  edit or delete it: the rule is checked for the page and again in the `WHERE`
+  clause of the `UPDATE` / `DELETE`. Deleting asks for confirmation with the number
+  of answers, notifies the members who said going or maybe, removes the answers
+  (`ON DELETE CASCADE`) and keeps the linked reservations and expenses
+  (`ON DELETE SET NULL`), all in one transaction.
+- **Going / maybe / not going** (`/activities/<aid>/participation`, FR-12): one
+  `INSERT ... ON CONFLICT (activity_id, user_id) DO UPDATE` adds or changes the
+  answer; the activity page lists every member with their answer.
+- **Daily plan** (`/activities/trip/<id>/plan`, FR-13): activities and reservations
+  that are not cancelled in one timeline (`UNION ALL`), with today marked in the
+  trip's local time (`trip_local_now()`). Activities that overlap in your plan are
+  highlighted and listed in a warning (Q-05, self-join on activities).
+- **Reservations** (`/activities/trip/<id>/reservations`, `.../reservations/new`,
+  `/activities/reservations/<rid>/edit`, `/activities/reservations/<rid>/delete`,
+  FR-14, FR-15): filter by type and status; add, edit and delete (creator or
+  organizer); a reservation can be linked to an activity of the trip. Changing the
+  status notifies the other members (`reservation_status`). Deleting a reservation
+  keeps the expense made from it.
+- **Turn into an expense** (`/activities/reservations/<rid>/expense`, FR-15): the
+  reservations waiting to become an expense (upcoming, not cancelled, no expense
+  yet, Q-07) are shown on top. The form suggests a category, the payer and the
+  participants; the expense keeps `reservation_id`, its shares are split equally
+  with the expenses module's `compute_shares()`, and the shares, the sum check
+  (NFR-04) and the notifications run in one transaction. `expenses.reservation_id`
+  is `UNIQUE`, so a second conversion is refused.
+
+Non-members of a trip get HTTP 404; members without the right to change a row get
+HTTP 403; archived trips are read-only. SQL: `app/activities/sql.py`, routes:
+`app/activities/routes.py`.
+
+Constraint tests for activities, participants and reservations (all changes are rolled back):
+```
+psql -U postgres -d team_dynamix -f sql/tests/03_furkan_constraint_tests.sql
 ```
 
 ## Expenses and reports (FR-16 - FR-20)
