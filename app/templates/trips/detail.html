@@ -44,7 +44,11 @@
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted small">Members</div><div class="h5 mb-0">{{ members|length }}</div></div></div>
   <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted small">Stops</div><div class="h5 mb-0">{{ stops|length }}</div></div></div>
-  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted small">Activities</div><div class="h5 mb-0">{{ trip.activities }}</div></div></div>
+  <div class="col-6 col-md-3">
+    <a class="card card-body py-2 text-decoration-none text-body" href="{{ url_for('activities.trip_list', trip_id=trip.trip_id) }}">
+      <div class="text-muted small">Activities</div><div class="h5 mb-0">{{ trip.activities }}</div>
+    </a>
+  </div>
   <div class="col-6 col-md-3">
     <a class="card card-body py-2 text-decoration-none text-body" href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">
       <div class="text-muted small">Spent · {{ trip.expenses }} expense{{ '' if trip.expenses == 1 else 's' }}</div>
@@ -124,6 +128,9 @@
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
     <h2 class="h5 mb-0">Members</h2>
     <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('activities.plan', trip_id=trip.trip_id) }}">Daily plan</a>
+      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('activities.trip_list', trip_id=trip.trip_id) }}">Activities</a>
+      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Reservations</a>
       <a class="btn btn-outline-primary btn-sm" href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Expenses</a>
       <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('expenses.report', trip_id=trip.trip_id) }}">Spending reports</a>
       <a class="btn btn-outline-primary btn-sm" href="{{ url_for('payments.trip', trip_id=trip.trip_id) }}">Balances &amp; payments</a>

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Not allowed' if code == 403 else 'Not found' }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <div class="card card-body text-center py-5">
+      {% if code == 403 %}
+        <h1 class="h4">You cannot change this</h1>
+        <p class="text-muted mb-4">Only the member who added an activity or a reservation, or an organizer of the trip, can edit or delete it.</p>
+      {% else %}
+        <h1 class="h4">Not found</h1>
+        <p class="text-muted mb-4">The trip, activity or reservation does not exist, or you are not a member of the trip.</p>
+      {% endif %}
+      <div><a class="btn btn-primary" href="{{ url_for('trips.index') }}">Back to my trips</a></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

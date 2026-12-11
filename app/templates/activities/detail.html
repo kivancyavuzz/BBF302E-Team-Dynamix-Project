@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "activities/_macros.html" import money, time_range, status_badge, answer_buttons, reservation_badge %}
+{% block title %}{{ activity.title }}{% endblock %}
+{% block content %}
+{% set active = activity.trip_status == 'active' %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=activity.trip_id) }}">{{ activity.trip_name }}</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('activities.trip_list', trip_id=activity.trip_id) }}">Activities</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ activity.title }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+  <div>
+    <div class="text-muted small">{{ activity.type_name }}</div>
+    <h1 class="h3 mb-1">{{ activity.title }}</h1>
+    <div class="text-muted">{{ activity.activity_date.strftime('%A, %d %B %Y') }} · {{ time_range(activity.start_time, activity.end_time) }}{% if activity.location %} · {{ activity.location }}{% endif %}</div>
+  </div>
+  {% if activity.can_change and active %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('activities.edit', activity_id=activity.activity_id) }}">Edit</a>
+    {% set answered = counts.going + counts.maybe + counts.not_going %}
+    <form method="post" action="{{ url_for('activities.delete', activity_id=activity.activity_id) }}"
+          onsubmit="return confirm('Delete “{{ activity.title|e }}”? {{ answered }} member(s) have answered it; their answers will be removed and those going or maybe will be notified. Linked reservations and expenses are kept.');">
+      <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div>
+            <div class="small text-muted">Your answer</div>
+            {{ status_badge(my_status, statuses) }}
+          </div>
+          <div class="d-flex flex-wrap gap-1">
+            {{ answer_buttons(activity.activity_id, my_status, statuses, 'detail', not active) }}
+            {% if my_status and active %}
+            <form method="post" action="{{ url_for('activities.participation', activity_id=activity.activity_id) }}">
+              <button class="btn btn-link btn-sm" type="submit" name="status" value="clear">Remove answer</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between gap-2">
+        <strong>Participants</strong>
+        <span class="small"><span class="text-success">{{ counts.going }} going</span> · {{ counts.maybe }} maybe · {{ counts.not_going }} not going</span>
+      </div>
+      <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th class="ps-3">Member</th><th>Answer</th><th class="pe-3">Changed</th></tr></thead>
+        <tbody>
+        {% for p in participants %}
+          <tr>
+            <td class="ps-3">{{ p.full_name }}{% if p.user_id == session.user_id %} <span class="text-muted small">(you)</span>{% endif %}{% if not p.is_active %} <span class="text-muted small">(deactivated)</span>{% endif %}</td>
+            <td>{{ status_badge(p.status, statuses) }}</td>
+            <td class="pe-3 small text-muted text-nowrap">{{ p.updated_at.strftime('%d %b %Y, %H:%M') if p.updated_at else '–' }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <ul class="list-group list-group-flush">
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Estimated cost</span><span>{% if activity.est_cost_per_person is not none %}{{ money(activity.est_cost_per_person, activity.base_currency) }} per person{% else %}–{% endif %}</span></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Added by</span><span>{{ activity.created_by_name }}</span></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Added on</span><span>{{ activity.created_at.strftime('%d %b %Y') }}</span></li>
+      </ul>
+      {% if activity.notes %}<div class="card-body border-top small">{{ activity.notes }}</div>{% endif %}
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <strong>Reservations</strong>
+        {% if active %}<a class="btn btn-link btn-sm p-0" href="{{ url_for('activities.create_reservation', trip_id=activity.trip_id, activity=activity.activity_id) }}">Add</a>{% endif %}
+      </div>
+      <ul class="list-group list-group-flush">
+        {% for r in reservations %}
+          <li class="list-group-item small d-flex justify-content-between gap-2">
+            <span>{{ reservation_types[r.reservation_type] }} · {{ r.provider }}<br><span class="text-muted">{{ r.start_datetime.strftime('%d %b, %H:%M') }}</span></span>
+            <span class="text-end">{{ money(r.cost, r.currency_code) }}<br>{{ reservation_badge(r.status) }}</span>
+          </li>
+        {% else %}
+          <li class="list-group-item small text-muted">No reservation is linked to this activity.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    {% if expenses %}
+    <div class="card mb-3">
+      <div class="card-header bg-white"><strong>Linked expenses</strong></div>
+      <ul class="list-group list-group-flush">
+        {% for e in expenses %}
+          <li class="list-group-item small d-flex justify-content-between">
+            <a href="{{ url_for('expenses.detail', expense_id=e.expense_id) }}">{{ e.description }}</a>
+            <span>{{ money(e.amount, e.currency_code) }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

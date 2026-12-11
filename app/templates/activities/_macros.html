@@ -1,0 +1,56 @@
+{% macro money(value, currency=None) -%}
+  {%- if value is none -%}–{%- else -%}
+  {{ '{:,.2f}'.format(value) }}{% if currency %} <span class="text-muted small">{{ currency }}</span>{% endif %}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro time_range(start, end) -%}
+  {%- if start and end -%}{{ start.strftime('%H:%M') }}–{{ end.strftime('%H:%M') }}
+  {%- elif start -%}{{ start.strftime('%H:%M') }}
+  {%- else -%}All day{%- endif -%}
+{%- endmacro %}
+
+{% macro status_badge(status, labels) -%}
+  {%- set colors = {'going': 'success', 'maybe': 'warning', 'not_going': 'secondary'} -%}
+  {%- if status in colors -%}
+    <span class="badge text-bg-{{ colors[status] }}">{{ labels[status] }}</span>
+  {%- else -%}
+    <span class="badge text-bg-light border text-muted">No answer</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro reservation_badge(status) -%}
+  {%- set colors = {'pending': 'warning', 'confirmed': 'success', 'cancelled': 'secondary'} -%}
+  <span class="badge text-bg-{{ colors.get(status, 'light') }} text-capitalize">{{ status }}</span>
+{%- endmacro %}
+
+{# going / maybe / not going buttons (FR-12). next = list | plan | detail #}
+{% macro answer_buttons(activity_id, my_status, labels, next='detail', disabled=False) %}
+  <form class="d-inline-flex flex-wrap gap-1" method="post"
+        action="{{ url_for('activities.participation', activity_id=activity_id) }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    {% set styles = {'going': 'success', 'maybe': 'warning', 'not_going': 'secondary'} %}
+    {% for key, label in labels.items() %}
+      <button class="btn btn-sm {% if my_status == key %}btn-{{ styles[key] }}{% else %}btn-outline-{{ styles[key] }}{% endif %}"
+              type="submit" name="status" value="{{ key }}" {% if disabled %}disabled{% endif %}
+              {% if my_status == key %}aria-pressed="true"{% endif %}>{{ label }}</button>
+    {% endfor %}
+  </form>
+{% endmacro %}
+
+{# A labelled form field with the error message under it. #}
+{% macro field(name, label, form, errors, type="text", attrs="", help="") %}
+  <label class="form-label" for="{{ name }}">{{ label }}</label>
+  <input class="form-control {% if errors[name] %}is-invalid{% endif %}" type="{{ type }}"
+         id="{{ name }}" name="{{ name }}" value="{{ form.get(name, '') }}" {{ attrs|safe }}>
+  {% if errors[name] %}<div class="invalid-feedback">{{ errors[name] }}</div>
+  {% elif help %}<div class="form-text">{{ help }}</div>{% endif %}
+{% endmacro %}
+
+{% macro trip_tabs(trip, current) %}
+  <ul class="nav nav-tabs mb-3 flex-nowrap overflow-auto text-nowrap">
+    <li class="nav-item"><a class="nav-link {% if current == 'list' %}active{% endif %}" href="{{ url_for('activities.trip_list', trip_id=trip.trip_id) }}">Activities</a></li>
+    <li class="nav-item"><a class="nav-link {% if current == 'plan' %}active{% endif %}" href="{{ url_for('activities.plan', trip_id=trip.trip_id) }}">Daily plan</a></li>
+    <li class="nav-item"><a class="nav-link {% if current == 'reservations' %}active{% endif %}" href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Reservations</a></li>
+  </ul>
+{% endmacro %}

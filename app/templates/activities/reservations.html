@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "activities/_macros.html" import money, reservation_badge, trip_tabs %}
+{% block title %}Reservations · {{ trip.name }}{% endblock %}
+{% block content %}
+{% set active = trip.status == 'active' %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">{{ trip.name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Reservations</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Reservations</h1>
+    <div class="text-muted">{{ trip.name }} · {{ trip.start_date.strftime('%d %b') }} – {{ trip.end_date.strftime('%d %b %Y') }}</div>
+  </div>
+  {% if active %}<a class="btn btn-primary btn-sm" href="{{ url_for('activities.create_reservation', trip_id=trip.trip_id) }}">Add reservation</a>{% endif %}
+</div>
+
+{{ trip_tabs(trip, 'reservations') }}
+
+{% if not active %}
+  <div class="alert alert-secondary py-2">This trip is archived: reservations can be viewed, but no longer added, changed or turned into expenses.</div>
+{% endif %}
+
+{# ------------------------------------------------------------ Q-07 #}
+{% if waiting and active %}
+<div class="card border-warning mb-3">
+  <div class="card-header bg-warning-subtle"><strong>Waiting to become an expense</strong> <span class="small text-muted">— upcoming, not cancelled and not yet in the shared expenses (Q-07)</span></div>
+  <ul class="list-group list-group-flush">
+    {% for w in waiting %}
+      <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>{{ reservation_types[w.reservation_type] }} · <strong>{{ w.provider }}</strong>
+          <span class="small text-muted">· {{ w.start_datetime.strftime('%d %b, %H:%M') }} · {{ money(w.cost, w.currency_code) }} · added by {{ w.created_by_name }}</span></span>
+        {% if w.cost > 0 %}
+          <a class="btn btn-outline-success btn-sm" href="{{ url_for('activities.to_expense', reservation_id=w.reservation_id) }}">Turn into expense</a>
+        {% else %}
+          <span class="small text-muted">No cost to share yet</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{# ----------------------------------------------------------- filters #}
+<form method="get" class="row g-2 align-items-end mb-3">
+  <div class="col-6 col-md-3">
+    <label class="form-label small text-muted mb-1" for="type">Type</label>
+    <select class="form-select form-select-sm" id="type" name="type">
+      <option value="">All types</option>
+      {% for k, v in reservation_types.items() %}<option value="{{ k }}" {% if filters.type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label small text-muted mb-1" for="status">Status</label>
+    <select class="form-select form-select-sm" id="status" name="status">
+      <option value="">Any status</option>
+      {% for k, v in reservation_statuses.items() %}<option value="{{ k }}" {% if filters.status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3 d-flex gap-2">
+    <button class="btn btn-outline-primary btn-sm flex-fill" type="submit">Filter</button>
+    {% if filters.type or filters.status %}<a class="btn btn-outline-secondary btn-sm flex-fill" href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Clear</a>{% endif %}
+  </div>
+</form>
+
+{% if reservations %}
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-sm table-hover align-middle mb-0">
+    <thead class="table-light"><tr>
+      <th class="ps-3">When</th><th>Type</th><th>Provider</th><th>Activity</th>
+      <th class="text-end">Cost</th><th>Status</th><th>Expense</th><th class="text-end pe-3"></th>
+    </tr></thead>
+    <tbody>
+    {% for r in reservations %}
+      <tr>
+        <td class="ps-3 text-nowrap">{{ r.start_datetime.strftime('%d %b, %H:%M') }}{% if r.end_datetime %}<div class="small text-muted">until {{ r.end_datetime.strftime('%d %b, %H:%M') }}</div>{% endif %}</td>
+        <td class="text-nowrap">{{ reservation_types[r.reservation_type] }}</td>
+        <td><strong>{{ r.provider }}</strong>
+          <div class="small text-muted">{% if r.confirmation_code %}Code {{ r.confirmation_code }} · {% endif %}{% if r.address %}{{ r.address }} · {% endif %}by {{ r.created_by_name }}</div></td>
+        <td class="small">{% if r.activity_id %}<a href="{{ url_for('activities.detail', activity_id=r.activity_id) }}">{{ r.activity_title }}</a>{% else %}<span class="text-muted">–</span>{% endif %}</td>
+        <td class="text-end text-nowrap">{{ money(r.cost, r.currency_code) }}</td>
+        <td>{{ reservation_badge(r.status) }}</td>
+        <td class="text-nowrap small">
+          {% if r.expense_id %}<a href="{{ url_for('expenses.detail', expense_id=r.expense_id) }}">Recorded</a>
+          {% elif r.can_change and active and r.status != 'cancelled' and r.cost > 0 %}<a class="btn btn-outline-success btn-sm" href="{{ url_for('activities.to_expense', reservation_id=r.reservation_id) }}">Turn into expense</a>
+          {% else %}<span class="text-muted">–</span>{% endif %}
+        </td>
+        <td class="text-end pe-3 text-nowrap">
+          {% if r.can_change and active %}
+            <a class="btn btn-link btn-sm px-1" href="{{ url_for('activities.edit_reservation', reservation_id=r.reservation_id) }}">Edit</a>
+            <form class="d-inline" method="post" action="{{ url_for('activities.delete_reservation', reservation_id=r.reservation_id) }}"
+                  onsubmit="return confirm('Delete the reservation with {{ r.provider|e }}?{% if r.expense_id %} The expense made from it will be kept.{% endif %}');">
+              <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Delete</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+<p class="small text-muted mt-2">
+  {{ reservations|length }} reservation{{ '' if reservations|length == 1 else 's' }}.
+  {% if totals %}Total without cancelled: {% for cur, amount in totals.items() %}{{ money(amount, cur) }}{{ ', ' if not loop.last }}{% endfor %}.{% endif %}
+  Only the member who added a reservation or an organizer can change it.
+</p>
+{% else %}
+  <div class="card card-body text-center text-muted py-5">
+    {% if filters.type or filters.status %}No reservation matches the filters.{% else %}No reservations yet.{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

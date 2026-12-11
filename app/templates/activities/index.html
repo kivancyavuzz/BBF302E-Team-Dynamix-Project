@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "activities/_macros.html" import money, time_range, status_badge, answer_buttons, trip_tabs %}
+{% block title %}Activities · {{ trip.name }}{% endblock %}
+{% block content %}
+{% set active = trip.status == 'active' %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">{{ trip.name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Activities</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Activities</h1>
+    <div class="text-muted">{{ trip.name }} · {{ trip.start_date.strftime('%d %b') }} – {{ trip.end_date.strftime('%d %b %Y') }} · {{ trip.member_count }} members</div>
+  </div>
+  {% if active %}
+    <a class="btn btn-primary btn-sm" href="{{ url_for('activities.create', trip_id=trip.trip_id) }}">Add activity</a>
+  {% endif %}
+</div>
+
+{{ trip_tabs(trip, 'list') }}
+
+{% if not active %}
+  <div class="alert alert-secondary py-2">This trip is archived: activities can be viewed, but no longer added, changed or answered.</div>
+{% endif %}
+
+{# ------------------------------------------------- Q-06 popular activities #}
+{% if popular %}
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <div class="small text-muted mb-1">Most popular (at least half of the members are going, Q-06)</div>
+    <div class="d-flex flex-wrap gap-2">
+      {% for p in popular %}
+        <a class="badge rounded-pill text-bg-light border text-decoration-none fw-normal fs-6" href="{{ url_for('activities.detail', activity_id=p.activity_id) }}">
+          {{ p.title }} <span class="text-success fw-semibold">{{ p.going }}</span><span class="text-muted">/{{ trip.member_count }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ----------------------------------------------------------------- filters #}
+<form method="get" class="row g-2 align-items-end mb-3">
+  <div class="col-6 col-md-3">
+    <label class="form-label small text-muted mb-1" for="type">Type</label>
+    <select class="form-select form-select-sm" id="type" name="type">
+      <option value="">All types</option>
+      {% for t in types %}<option value="{{ t.activity_type_id }}" {% if filters.type == t.activity_type_id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label small text-muted mb-1" for="day">Day</label>
+    <input class="form-control form-control-sm" type="date" id="day" name="day" min="{{ trip.start_date }}" max="{{ trip.end_date }}" value="{{ filters.day.isoformat() if filters.day else '' }}">
+  </div>
+  <div class="col-md-3 d-flex gap-2">
+    <button class="btn btn-outline-primary btn-sm flex-fill" type="submit">Filter</button>
+    {% if filters.type or filters.day %}<a class="btn btn-outline-secondary btn-sm flex-fill" href="{{ url_for('activities.trip_list', trip_id=trip.trip_id) }}">Clear</a>{% endif %}
+  </div>
+</form>
+
+{% for day, items in days %}
+  <h2 class="h6 text-muted text-uppercase mt-4 mb-2">{{ day.strftime('%A, %d %B') }}</h2>
+  <div class="card mb-2">
+    <ul class="list-group list-group-flush">
+    {% for a in items %}
+      <li class="list-group-item" id="activity-{{ a.activity_id }}">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+          <div class="me-auto">
+            <div class="small text-muted">{{ time_range(a.start_time, a.end_time) }} · {{ a.type_name }}</div>
+            <a class="fw-semibold text-decoration-none" href="{{ url_for('activities.detail', activity_id=a.activity_id) }}">{{ a.title }}</a>
+            <div class="small text-muted">
+              {% if a.location %}{{ a.location }} · {% endif %}
+              {% if a.est_cost_per_person is not none %}{{ money(a.est_cost_per_person) }} {{ trip.base_currency }} per person · {% endif %}
+              by {{ a.created_by_name }}{% if a.reservations %} · {{ a.reservations }} reservation{{ '' if a.reservations == 1 else 's' }}{% endif %}
+            </div>
+          </div>
+          <div class="text-md-end">
+            <div class="small mb-1">
+              <span class="text-success fw-semibold">{{ a.going }} going</span>
+              {% if a.maybe %}· <span class="text-warning-emphasis">{{ a.maybe }} maybe</span>{% endif %}
+              {% if a.not_going %}· <span class="text-muted">{{ a.not_going }} not going</span>{% endif %}
+            </div>
+            {{ answer_buttons(a.activity_id, a.my_status, statuses, 'list', not active) }}
+            {% if a.can_change and active %}
+              <a class="btn btn-link btn-sm px-1" href="{{ url_for('activities.edit', activity_id=a.activity_id) }}">Edit</a>
+            {% endif %}
+          </div>
+        </div>
+      </li>
+    {% endfor %}
+    </ul>
+  </div>
+{% else %}
+  <div class="card card-body text-center text-muted py-5">
+    {% if filters.type or filters.day %}No activity matches the filters.
+    {% else %}No activities planned yet.{% if active %} <a href="{{ url_for('activities.create', trip_id=trip.trip_id) }}">Add the first one.</a>{% endif %}{% endif %}
+  </div>
+{% endfor %}
+
+{% if total %}<p class="small text-muted mt-3">{{ total }} activit{{ 'y' if total == 1 else 'ies' }}. Only the member who added an activity or an organizer can edit or delete it.</p>{% endif %}
+{% endblock %}

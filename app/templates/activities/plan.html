@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "activities/_macros.html" import time_range, status_badge, reservation_badge, answer_buttons, trip_tabs %}
+{% block title %}Daily plan · {{ trip.name }}{% endblock %}
+{% block content %}
+{% set active = trip.status == 'active' %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">{{ trip.name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Daily plan</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Daily plan</h1>
+    <div class="text-muted">{{ trip.name }} · {{ trip.start_date.strftime('%d %b') }} – {{ trip.end_date.strftime('%d %b %Y') }} · local time of the trip {{ trip.now_local.strftime('%d %b, %H:%M') }}</div>
+  </div>
+  {% if active %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('activities.create_reservation', trip_id=trip.trip_id) }}">Add reservation</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('activities.create', trip_id=trip.trip_id) }}">Add activity</a>
+  </div>
+  {% endif %}
+</div>
+
+{{ trip_tabs(trip, 'plan') }}
+
+{# ------------------------------------------------------- Q-05 overlaps #}
+{% if overlaps %}
+<div class="alert alert-warning">
+  <strong>Time clash{{ 'es' if overlaps|length > 1 else '' }} in your plan</strong> (Q-05) — you are going or maybe going to activities at the same time:
+  <ul class="mb-0 mt-1">
+  {% for o in overlaps %}
+    <li>{{ o.activity_date.strftime('%a %d %b') }}:
+      <a class="alert-link" href="#item-activity-{{ o.id_1 }}">{{ o.title_1 }}</a> ({{ time_range(o.start_1, o.end_1) }}) and
+      <a class="alert-link" href="#item-activity-{{ o.id_2 }}">{{ o.title_2 }}</a> ({{ time_range(o.start_2, o.end_2) }})</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% for day, items in days %}
+  <div class="d-flex align-items-baseline gap-2 mt-4 mb-2">
+    <h2 class="h6 text-uppercase mb-0 {% if day == today %}text-primary{% else %}text-muted{% endif %}">{{ day.strftime('%A, %d %B') }}</h2>
+    {% if day == today %}<span class="badge text-bg-primary">Today</span>{% endif %}
+  </div>
+  <div class="card mb-2">
+    <ul class="list-group list-group-flush">
+    {% for i in items %}
+      {% set clash = i.kind == 'activity' and i.item_id in clashing %}
+      <li class="list-group-item {% if clash %}list-group-item-warning{% endif %}" id="item-{{ i.kind }}-{{ i.item_id }}">
+        <div class="d-flex flex-wrap gap-3">
+          <div class="text-nowrap fw-semibold" style="min-width: 6.5rem">{{ time_range(i.start_time, i.end_time) }}</div>
+          <div class="me-auto">
+            {% if i.kind == 'activity' %}
+              <span class="badge text-bg-primary me-1">Activity</span>
+              <a class="fw-semibold text-decoration-none" href="{{ url_for('activities.detail', activity_id=i.item_id) }}">{{ i.title }}</a>
+              <div class="small text-muted">{{ i.subtitle }}{% if i.place %} · {{ i.place }}{% endif %}{% if clash %} · <span class="text-danger-emphasis fw-semibold">overlaps another activity of yours</span>{% endif %}</div>
+            {% else %}
+              <span class="badge text-bg-info me-1">{{ i.subtitle }}</span>
+              <span class="fw-semibold">{{ i.title }}</span> {{ reservation_badge(i.status) }}
+              {% if i.place %}<div class="small text-muted">{{ i.place }}</div>{% endif %}
+            {% endif %}
+          </div>
+          {% if i.kind == 'activity' %}
+            <div>{{ answer_buttons(i.item_id, i.status, statuses, 'plan', not active) }}</div>
+          {% endif %}
+        </div>
+      </li>
+    {% endfor %}
+    </ul>
+  </div>
+{% else %}
+  <div class="card card-body text-center text-muted py-5">Nothing planned yet. Add an activity or a reservation to build the daily plan.</div>
+{% endfor %}
+
+<p class="small text-muted mt-3">The plan shows the activities and the reservations that are not cancelled, in time order (UNION ALL of both tables).</p>
+{% endblock %}

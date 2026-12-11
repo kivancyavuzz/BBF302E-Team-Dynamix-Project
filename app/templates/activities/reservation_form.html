@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "activities/_macros.html" import field %}
+{% block title %}{{ 'Edit reservation' if reservation else 'Add reservation' }} · {{ trip.name }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">{{ trip.name }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Reservations</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ 'Edit' if reservation else 'Add reservation' }}</li>
+      </ol>
+    </nav>
+
+    <h1 class="h3 mb-1">{{ 'Edit reservation' if reservation else 'Add a reservation' }}</h1>
+    <p class="text-muted mb-3">{{ trip.name }} ({{ trip.start_date.strftime('%d %b') }} – {{ trip.end_date.strftime('%d %b %Y') }})</p>
+
+    {% if reservation and reservation.expense_id %}
+      <div class="alert alert-info py-2 small">This reservation was already turned into an expense. Changing it here does not change that expense.</div>
+    {% endif %}
+
+    <form method="post" class="card card-body" novalidate>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label" for="reservation_type">Type</label>
+          <select class="form-select {% if errors.reservation_type %}is-invalid{% endif %}" id="reservation_type" name="reservation_type" required>
+            <option value="">Choose…</option>
+            {% for k, v in reservation_types.items() %}<option value="{{ k }}" {% if form.reservation_type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select>
+          {% if errors.reservation_type %}<div class="invalid-feedback">{{ errors.reservation_type }}</div>{% endif %}
+        </div>
+        <div class="col-md-8">{{ field("provider", "Provider", form, errors, attrs='maxlength="100" placeholder="e.g. Hotel Centrale, Pegasus" required') }}</div>
+
+        <div class="col-md-6">{{ field("start_datetime", "Starts", form, errors, "datetime-local", 'min="' ~ trip.start_date ~ 'T00:00" max="' ~ trip.end_date ~ 'T23:59" required', "Local time at the destination") }}</div>
+        <div class="col-md-6">{{ field("end_datetime", "Ends", form, errors, "datetime-local", help="Optional, e.g. hotel check-out") }}</div>
+
+        <div class="col-md-8">{{ field("address", "Address", form, errors, attrs='maxlength="255"') }}</div>
+        <div class="col-md-4">{{ field("confirmation_code", "Confirmation code", form, errors, attrs='maxlength="50"', help="Optional") }}</div>
+
+        <div class="col-7 col-md-4">{{ field("cost", "Cost", form, errors, attrs='inputmode="decimal" placeholder="0.00"') }}</div>
+        <div class="col-5 col-md-4">
+          <label class="form-label" for="currency_code">Currency</label>
+          <select class="form-select {% if errors.currency_code %}is-invalid{% endif %}" id="currency_code" name="currency_code">
+            {% for c in currencies %}<option value="{{ c.currency_code }}" {% if form.currency_code == c.currency_code %}selected{% endif %}>{{ c.currency_code }} – {{ c.name }}</option>{% endfor %}
+          </select>
+          {% if errors.currency_code %}<div class="invalid-feedback">{{ errors.currency_code }}</div>{% endif %}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="status">Status</label>
+          <select class="form-select {% if errors.status %}is-invalid{% endif %}" id="status" name="status">
+            {% for k, v in reservation_statuses.items() %}<option value="{{ k }}" {% if form.status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select>
+          {% if errors.status %}<div class="invalid-feedback">{{ errors.status }}</div>{% endif %}
+        </div>
+
+        <div class="col-12">
+          <label class="form-label" for="activity_id">Linked activity</label>
+          <select class="form-select {% if errors.activity_id %}is-invalid{% endif %}" id="activity_id" name="activity_id">
+            <option value="">None</option>
+            {% for a in activities %}<option value="{{ a.activity_id }}" {% if form.activity_id == a.activity_id|string %}selected{% endif %}>{{ a.activity_date.strftime('%d %b') }}{% if a.start_time %} {{ a.start_time.strftime('%H:%M') }}{% endif %} · {{ a.title }}</option>{% endfor %}
+          </select>
+          {% if errors.activity_id %}<div class="invalid-feedback">{{ errors.activity_id }}</div>
+          {% else %}<div class="form-text">Optional, e.g. the museum visit a ticket is for. If the activity is deleted, the reservation is kept.</div>{% endif %}
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-4">
+        <button class="btn btn-primary" type="submit">{{ 'Save changes' if reservation else 'Add reservation' }}</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
