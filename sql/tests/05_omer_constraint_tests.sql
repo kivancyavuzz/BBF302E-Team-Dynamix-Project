@@ -40,6 +40,15 @@ INSERT INTO notifications (user_id, trip_id, notif_type, message)
 VALUES (3, :t, 'payment_to_confirm', 'Test notification')
 RETURNING notification_id AS n, is_read AS default_is_read \gset
 
+-- A user whose only record is one payment, so that only the payments foreign key
+-- can refuse deleting them (the NO ACTION test below).
+INSERT INTO users (full_name, email, password_hash)
+VALUES ('Payer Only', 'payer.only@teamdynamix.test', 'x')
+RETURNING user_id AS lone \gset
+INSERT INTO payments (trip_id, payer_id, receiver_id, amount, currency_code, exchange_rate,
+                      payment_date, method)
+VALUES (:t, :lone, 3, 5.00, 'TRY', 1, CURRENT_DATE, 'cash');
+
 -- payments(trip_id, payer_id, receiver_id, amount, currency_code, exchange_rate, payment_date, method)
 \set cols 'INSERT INTO payments (trip_id, payer_id, receiver_id, amount, currency_code, exchange_rate, payment_date, method) VALUES '
 
@@ -59,7 +68,7 @@ SELECT r AS result FROM (VALUES
  (pg_temp.expect('RESTRICT: a trip with payments cannot be deleted',
    format('DELETE FROM trips WHERE trip_id = %s', :t), '23503')),
  (pg_temp.expect('NO ACTION: a user with payments cannot be deleted',
-   'DELETE FROM users WHERE user_id = 4', '23503')),
+   format('DELETE FROM users WHERE user_id = %s', :lone), '23503')),
 -- CHECK constraints (23514)
  (pg_temp.expect('CHECK amount > 0 (zero refused)',
    format(:'cols' || '(%s, 4, 3, 0, %L, 1, CURRENT_DATE, %L)', :t, 'TRY', 'cash'), '23514')),
@@ -118,9 +127,9 @@ SELECT CASE WHEN COUNT(*) = 0 THEN 'PASS' ELSE 'FAIL' END
        || '  CASCADE removed the notifications of a deleted user' AS result
 FROM notifications WHERE user_id = :u;
 
--- ON DELETE CASCADE on notifications.trip_id: once the payment is gone, the
+-- ON DELETE CASCADE on notifications.trip_id: once the payments are gone, the
 -- trip can be deleted and its notifications go with it.
-DELETE FROM payments WHERE payment_id = :p;
+DELETE FROM payments WHERE trip_id = :t;
 DELETE FROM trips WHERE trip_id = :t;
 SELECT CASE WHEN COUNT(*) = 0 THEN 'PASS' ELSE 'FAIL' END
        || '  CASCADE removed the notifications of a deleted trip' AS result
