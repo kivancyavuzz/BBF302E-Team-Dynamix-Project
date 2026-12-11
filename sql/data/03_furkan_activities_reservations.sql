@@ -167,6 +167,40 @@ FROM rows
 WHERE created_by IS NOT NULL
 ORDER BY trip_id, s;
 
+-- ---------------------------------------------------------------------------
+-- 4) Timestamps. The sample data describes 2 December 2026, 12:00, the same
+--    moment as the data of 01 and 02, so nothing may be recorded later. The rows
+--    above got CURRENT_TIMESTAMP (the start of this transaction); they are moved
+--    to a realistic moment after the creator joined the trip and before 12:00.
+-- ---------------------------------------------------------------------------
+UPDATE activities a
+SET created_at = GREATEST(m.joined_at::TIMESTAMP,
+                          LEAST(m.joined_at::TIMESTAMP + make_interval(hours => 2 + a.activity_id % 48),
+                                TIMESTAMP '2026-12-02 11:00' - make_interval(mins => a.activity_id * 7 % 600)))
+FROM trip_members m
+WHERE m.trip_id = a.trip_id AND m.user_id = a.created_by
+  AND a.created_at = CURRENT_TIMESTAMP;
+
+-- An answer is given after both the activity exists and the member joined.
+UPDATE activity_participants p
+SET updated_at = GREATEST(a.created_at, m.joined_at::TIMESTAMP,
+                          LEAST(GREATEST(a.created_at, m.joined_at::TIMESTAMP)
+                                + make_interval(hours => 1 + (p.user_id * 7 + p.activity_id) % 36),
+                                TIMESTAMP '2026-12-02 11:59' - make_interval(mins => (p.user_id * 13 + p.activity_id * 5) % 50)))
+FROM activities a, trip_members m
+WHERE a.activity_id = p.activity_id
+  AND m.trip_id = a.trip_id AND m.user_id = p.user_id
+  AND p.updated_at = CURRENT_TIMESTAMP;
+
+UPDATE reservations r
+SET created_at = GREATEST(m.joined_at::TIMESTAMP,
+                          LEAST(m.joined_at::TIMESTAMP + make_interval(hours => 3 + r.reservation_id % 40),
+                                TIMESTAMP '2026-12-02 11:30' - make_interval(mins => r.reservation_id * 11 % 600)))
+FROM trip_members m
+WHERE m.trip_id = r.trip_id AND m.user_id = r.created_by
+  AND r.created_at = CURRENT_TIMESTAMP;
+UPDATE reservations SET updated_at = created_at WHERE updated_at = CURRENT_TIMESTAMP;
+
 COMMIT;
 
 -- Summary
