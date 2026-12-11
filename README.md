@@ -26,7 +26,7 @@ balances, settlement suggestions and payments between members.
 
 ```
 app/                  Flask application (blueprints: main, auth, account, admin, trips,
-                      payments, notifications)
+                      expenses, payments, notifications)
   templates/          Jinja2 templates
   db.py               psycopg2 connection and raw SQL helpers
 docs/                 milestone reports and the ER diagram
@@ -144,6 +144,46 @@ to `Europe/Istanbul`, so times without a zone mean the same in psql and in Flask
 Constraint tests for the trips tables (all changes are rolled back):
 ```
 psql -U postgres -d team_dynamix -f sql/tests/02_burak_constraint_tests.sql
+```
+
+## Expenses and reports (FR-16 - FR-20)
+
+Open any trip and click **Expenses** (`/expenses/trip/<id>`) or **Spending reports**
+(`/expenses/trip/<id>/report`).
+
+- **Record an expense and split it** (`/expenses/trip/<id>/new`, FR-16, FR-17):
+  any member of an active trip records a description, date (within the trip dates),
+  amount, currency, category, payer, optional linked activity and participants.
+  Three split methods are supported using exact `Decimal` arithmetic: *equal*
+  (leftover cents go to the first participants), *exact amounts* (must sum to the
+  amount) and *percentages* (must sum to 100%, last non-zero participant takes any
+  rounding cent). An expense in another currency stores the exchange rate to the
+  trip's base currency at recording time (NFR-10). The expense, its shares, the
+  sum check (`SUM(share_amount) = amount`, NFR-04) and the notifications for the
+  participants run in a single transaction; if the check fails everything rolls back.
+- **List, filter and open expenses** (`/expenses/trip/<id>`, `/expenses/<eid>`, FR-18):
+  filter by category, payer, participant (`EXISTS` on `expense_shares`) and date
+  range, with 20 rows per page (`LIMIT / OFFSET`) and the filtered total in the
+  trip's base currency (`COUNT(*) OVER ()`, `SUM(...) OVER ()`). Opening an expense
+  shows its full breakdown, stored exchange rate and each participant's share.
+- **Edit or delete an expense** (`/expenses/<eid>/edit`, `/expenses/<eid>/delete`, FR-19):
+  allowed only for the member who recorded it or an organizer of the trip, and only
+  while the trip is active (archived trips are read-only). Editing locks the row,
+  keeps the stored exchange rate unless the currency changes, replaces the shares in
+  one transaction and notifies both old and new participants. Deleting removes the
+  expense (shares cascade) and notifies participants in a single CTE statement.
+- **Spending reports** (`/expenses/trip/<id>/report`, FR-20):
+  total spent, amount paid by the user and the user's own share, followed by
+  spending per category with percentage of trip total (Q-03), daily spending with
+  running total and involved member count (Q-04), and the member's own spending per
+  category compared with the trip average.
+
+Non-members of a trip get HTTP 404; members without edit/delete permission get HTTP 403.
+SQL: `app/expenses/sql.py`, routes: `app/expenses/routes.py`.
+
+Constraint tests for expenses and expense shares (all changes are rolled back):
+```
+psql -U postgres -d team_dynamix -f sql/tests/04_rabia_constraint_tests.sql
 ```
 
 ## Payments, balances and notifications (FR-21 - FR-25)

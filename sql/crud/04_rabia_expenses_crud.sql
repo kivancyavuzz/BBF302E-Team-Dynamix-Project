@@ -1,7 +1,7 @@
 -- Team Dynamix - BBF 302E
 -- Owner: Rabia Yıldız
 -- Raw SQL CRUD operations for: expenses, expense_shares
--- (FR-15 - FR-19)
+-- (FR-16 - FR-19, plus UNIQUE reservation check for FR-15)
 --
 -- Demo: psql -U postgres -d team_dynamix -f sql/crud/04_rabia_expenses_crud.sql
 -- Everything runs inside one transaction that is ROLLED BACK at the end,
