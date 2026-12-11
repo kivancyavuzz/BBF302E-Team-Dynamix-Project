@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% from "expenses/_macros.html" import money %}
+{% block title %}Spending reports · {{ trip.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">{{ trip.name }}</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Expenses</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Spending reports</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Spending reports</h1>
+    <div class="text-muted">{{ trip.name }} · all amounts in {{ trip.base_currency }} using the rate stored on each expense (NFR-10)</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Expenses list</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('payments.trip', trip_id=trip.trip_id) }}">Balances &amp; payments</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card card-body py-3">
+      <div class="text-muted small">Trip total ({{ totals.expense_count }} expense{{ '' if totals.expense_count == 1 else 's' }})</div>
+      <div class="h4 mb-0">{{ money(totals.trip_total, trip.base_currency) }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-body py-3">
+      <div class="text-muted small">Paid by you</div>
+      <div class="h4 mb-0">{{ money(totals.i_paid, trip.base_currency) }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-body py-3">
+      <div class="text-muted small">Your total share</div>
+      <div class="h4 mb-0">{{ money(totals.my_share, trip.base_currency) }}</div>
+    </div>
+  </div>
+</div>
+
+{% if totals.expense_count == 0 %}
+  <div class="card card-body text-center text-muted">No expenses recorded for this trip yet, so there is nothing to report.</div>
+{% else %}
+{# -------------------------------------------------------------- Q-03 #}
+<section id="by-category" class="mb-4">
+  <h2 class="h5">Spending by category <span class="text-muted small fw-normal">(FR-20, Q-03)</span></h2>
+  <div class="card">
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr>
+        <th class="ps-3">Category</th>
+        <th class="text-end">Expenses</th>
+        <th class="text-end">Total ({{ trip.base_currency }})</th>
+        <th class="pe-3" style="width: 32%;">Share of trip</th>
+      </tr></thead>
+      <tbody>
+      {% for c in by_category %}
+        <tr>
+          <td class="ps-3 fw-semibold">{{ c.category }}</td>
+          <td class="text-end">{{ c.expense_count }}</td>
+          <td class="text-end text-nowrap">{{ money(c.total) }}</td>
+          <td class="pe-3">
+            <div class="d-flex align-items-center gap-2">
+              <div class="progress flex-grow-1" style="height: 0.6rem;">
+                <div class="progress-bar" role="progressbar" style="width: {{ c.percent_of_trip }}%;" aria-valuenow="{{ c.percent_of_trip }}" aria-valuemin="0" aria-valuemax="100"></div>
+              </div>
+              <span class="small text-nowrap" style="width: 3.5rem; text-align: right;">{{ '{:.1f}'.format(c.percent_of_trip) }}%</span>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+{# -------------------------------------------------------------- Q-04 #}
+<section id="by-day" class="mb-4">
+  <h2 class="h5">Daily spending with running total <span class="text-muted small fw-normal">(FR-20, Q-04)</span></h2>
+  <div class="card">
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr>
+        <th class="ps-3">Date</th>
+        <th class="text-end">Expenses</th>
+        <th class="text-end">Members involved</th>
+        <th class="text-end">Day total ({{ trip.base_currency }})</th>
+        <th class="text-end pe-3">Running total ({{ trip.base_currency }})</th>
+      </tr></thead>
+      <tbody>
+      {% for d in by_day %}
+        <tr>
+          <td class="ps-3 text-nowrap">{{ d.expense_date.strftime('%a %d %b %Y') }}</td>
+          <td class="text-end">{{ d.expense_count }}</td>
+          <td class="text-end">{{ d.members_involved }}</td>
+          <td class="text-end text-nowrap">{{ money(d.day_total) }}</td>
+          <td class="text-end pe-3 text-nowrap fw-semibold">{{ money(d.running_total) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+{# -------------------------------------------------- My spending vs average #}
+<section id="mine" class="mb-4">
+  <h2 class="h5">Your spending per category compared with the trip average <span class="text-muted small fw-normal">(FR-20)</span></h2>
+  <div class="card">
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr>
+        <th class="ps-3">Category</th>
+        <th class="text-end">Your share ({{ trip.base_currency }})</th>
+        <th class="text-end">Average per member ({{ trip.base_currency }})</th>
+        <th class="text-end pe-3">Difference</th>
+      </tr></thead>
+      <tbody>
+      {% for m in mine %}
+        {% set diff = m.my_share - m.average_per_member %}
+        <tr>
+          <td class="ps-3">{{ m.category }}</td>
+          <td class="text-end text-nowrap fw-semibold">{{ money(m.my_share) }}</td>
+          <td class="text-end text-nowrap">{{ money(m.average_per_member) }}</td>
+          <td class="text-end pe-3 text-nowrap {% if diff > 0 %}text-danger{% elif diff < 0 %}text-success{% else %}text-muted{% endif %}">
+            {{ '{:+,.2f}'.format(diff) if diff else '0.00' }}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="card-footer small text-muted">Your share is what you consumed across all expenses (from <code>expense_shares</code>), not what you paid upfront.</div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

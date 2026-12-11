@@ -49,6 +49,8 @@ def _target(n):
         return url_for("payments.index") + "#to-confirm"
     if kind == "payment_status" and trip_id:
         return url_for("payments.trip", trip_id=trip_id) + "#history"
+    if kind in ("expense_added", "expense_changed") and trip_id:
+        return url_for("expenses.trip_list", trip_id=trip_id)
     if trip_id:
         return url_for("trips.detail", trip_id=trip_id)
     return url_for("notifications.index")

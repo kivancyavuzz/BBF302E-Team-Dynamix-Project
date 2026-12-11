@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% from "expenses/_macros.html" import money, split_badge %}
+{% block title %}{{ expense.description }} · {{ expense.trip_name }}{% endblock %}
+{% block content %}
+{% set active = expense.trip_status == 'active' %}
+
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=expense.trip_id) }}">{{ expense.trip_name }}</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('expenses.trip_list', trip_id=expense.trip_id) }}">Expenses</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ expense.description }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ expense.description }}</h1>
+    <div class="text-muted">{{ expense.expense_date.strftime('%d %b %Y') }} · {{ expense.category }} · {{ split_badge(expense.split_method, split_methods) }}</div>
+  </div>
+  {% if expense.can_change and active %}
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('expenses.edit', expense_id=expense.expense_id) }}">Edit</a>
+    <form method="post" action="{{ url_for('expenses.delete', expense_id=expense.expense_id) }}" onsubmit="return confirm('Delete this expense and its shares? All participants will be notified.');">
+      <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+{% if not active %}
+  <div class="alert alert-secondary py-2">This trip is archived: expenses can no longer be edited or deleted.</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header bg-light fw-semibold">Expense details</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted fw-normal">Amount</dt>
+          <dd class="col-7 fw-semibold">{{ money(expense.amount, expense.currency_code) }}</dd>
+          {% if expense.currency_code != expense.base_currency %}
+          <dt class="col-5 text-muted fw-normal">In {{ expense.base_currency }}</dt>
+          <dd class="col-7">{{ money(expense.amount_in_base, expense.base_currency) }}
+            <div class="small text-muted">Rate: 1 {{ expense.currency_code }} = {{ '{:.6f}'.format(expense.exchange_rate) }} {{ expense.base_currency }}</div>
+          </dd>
+          {% endif %}
+          <dt class="col-5 text-muted fw-normal">Paid by</dt>
+          <dd class="col-7">{{ expense.paid_by_name }}{% if expense.paid_by == session.user_id %} <span class="text-muted small">(you)</span>{% endif %}</dd>
+          <dt class="col-5 text-muted fw-normal">Recorded by</dt>
+          <dd class="col-7">{{ expense.created_by_name }}</dd>
+          <dt class="col-5 text-muted fw-normal">Category</dt>
+          <dd class="col-7">{{ expense.category }}</dd>
+          <dt class="col-5 text-muted fw-normal">Split method</dt>
+          <dd class="col-7">{{ split_methods.get(expense.split_method, expense.split_method) }}</dd>
+          {% if expense.activity %}
+          <dt class="col-5 text-muted fw-normal">Activity</dt>
+          <dd class="col-7">{{ expense.activity }}</dd>
+          {% endif %}
+          {% if expense.reservation_provider %}
+          <dt class="col-5 text-muted fw-normal">Reservation</dt>
+          <dd class="col-7">{{ expense.reservation_provider }}</dd>
+          {% endif %}
+          <dt class="col-5 text-muted fw-normal">Recorded</dt>
+          <dd class="col-7 small">{{ expense.created_at.strftime('%d %b %Y, %H:%M') }}</dd>
+          {% if expense.updated_at and expense.updated_at != expense.created_at %}
+          <dt class="col-5 text-muted fw-normal">Last edited</dt>
+          <dd class="col-7 small mb-0">{{ expense.updated_at.strftime('%d %b %Y, %H:%M') }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header bg-light fw-semibold d-flex justify-content-between align-items-center">
+        <span>Shares ({{ shares|length }} participant{{ '' if shares|length == 1 else 's' }})</span>
+        <span class="small text-muted fw-normal">Sum equals the expense amount (NFR-04)</span>
+      </div>
+      <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr>
+          <th class="ps-3">Member</th>
+          <th class="text-end">Share ({{ expense.currency_code }})</th>
+          {% if expense.currency_code != expense.base_currency %}
+            <th class="text-end">In {{ expense.base_currency }}</th>
+          {% endif %}
+          <th class="text-end pe-3">%</th>
+        </tr></thead>
+        <tbody>
+        {% for s in shares %}
+          <tr {% if s.user_id == session.user_id %}class="table-primary"{% endif %}>
+            <td class="ps-3">{{ s.full_name }}{% if s.user_id == session.user_id %} <span class="text-muted small">(you)</span>{% endif %}</td>
+            <td class="text-end text-nowrap">{{ money(s.share_amount) }}</td>
+            {% if expense.currency_code != expense.base_currency %}
+              <td class="text-end text-nowrap">{{ money(s.share_in_base) }}</td>
+            {% endif %}
+            <td class="text-end pe-3 text-nowrap">{{ '{:.2f}'.format(s.percent) }}%</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot class="table-light fw-semibold"><tr>
+          <td class="ps-3">Total</td>
+          <td class="text-end text-nowrap">{{ money(expense.amount) }}</td>
+          {% if expense.currency_code != expense.base_currency %}
+            <td class="text-end text-nowrap">{{ money(expense.amount_in_base) }}</td>
+          {% endif %}
+          <td class="text-end pe-3">100.00%</td>
+        </tr></tfoot>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mt-4 d-flex gap-2">
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('expenses.trip_list', trip_id=expense.trip_id) }}">Back to expenses</a>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('payments.trip', trip_id=expense.trip_id) }}">Trip balances</a>
+</div>
+{% endblock %}

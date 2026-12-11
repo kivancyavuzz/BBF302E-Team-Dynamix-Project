@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit expense' if expense else 'Add expense' }} · {{ trip.name }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">{{ trip.name }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Expenses</a></li>
+        {% if expense %}
+          <li class="breadcrumb-item"><a href="{{ url_for('expenses.detail', expense_id=expense.expense_id) }}">{{ expense.description }}</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Edit</li>
+        {% else %}
+          <li class="breadcrumb-item active" aria-current="page">Add expense</li>
+        {% endif %}
+      </ol>
+    </nav>
+
+    <h1 class="h3 mb-1">{{ 'Edit expense' if expense else 'Record an expense' }}</h1>
+    <p class="text-muted mb-3">{{ trip.name }} ({{ trip.start_date.strftime('%d %b') }} – {{ trip.end_date.strftime('%d %b %Y') }}) · base currency {{ trip.base_currency }}</p>
+
+    <form method="post" class="card card-body" novalidate>
+      <div class="row g-3">
+        <div class="col-md-8">
+          <label class="form-label" for="description">Description</label>
+          <input class="form-control {% if errors.description %}is-invalid{% endif %}" type="text" id="description" name="description" maxlength="200" value="{{ form.description }}" placeholder="e.g. Dinner at the harbour" required>
+          {% if errors.description %}<div class="invalid-feedback">{{ errors.description }}</div>{% endif %}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="expense_date">Date</label>
+          <input class="form-control {% if errors.expense_date %}is-invalid{% endif %}" type="date" id="expense_date" name="expense_date" min="{{ trip.start_date }}" max="{{ trip.end_date }}" value="{{ form.expense_date }}" required>
+          {% if errors.expense_date %}<div class="invalid-feedback">{{ errors.expense_date }}</div>{% endif %}
+        </div>
+
+        <div class="col-7 col-md-4">
+          <label class="form-label" for="amount">Amount</label>
+          <input class="form-control {% if errors.amount %}is-invalid{% endif %}" type="text" inputmode="decimal" id="amount" name="amount" value="{{ form.amount }}" placeholder="0.00" required>
+          {% if errors.amount %}<div class="invalid-feedback">{{ errors.amount }}</div>{% endif %}
+        </div>
+        <div class="col-5 col-md-3">
+          <label class="form-label" for="currency_code">Currency</label>
+          <select class="form-select {% if errors.currency_code %}is-invalid{% endif %}" id="currency_code" name="currency_code">
+            {% for c in currencies %}
+              <option value="{{ c.currency_code }}" {% if form.currency_code == c.currency_code %}selected{% endif %}>{{ c.currency_code }} – {{ c.name }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.currency_code %}<div class="invalid-feedback">{{ errors.currency_code }}</div>{% endif %}
+        </div>
+        <div class="col-md-5">
+          <label class="form-label" for="category_id">Category</label>
+          <select class="form-select {% if errors.category_id %}is-invalid{% endif %}" id="category_id" name="category_id" required>
+            <option value="">Choose a category…</option>
+            {% for c in categories %}
+              <option value="{{ c.category_id }}" {% if form.category_id == c.category_id|string %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.category_id %}<div class="invalid-feedback">{{ errors.category_id }}</div>{% endif %}
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label" for="paid_by">Paid by</label>
+          <select class="form-select {% if errors.paid_by %}is-invalid{% endif %}" id="paid_by" name="paid_by" required>
+            <option value="">Choose a member…</option>
+            {% for m in members %}
+              <option value="{{ m.user_id }}" {% if form.paid_by == m.user_id|string %}selected{% endif %}>{{ m.full_name }}{% if not m.is_active %} (deactivated){% endif %}</option>
+            {% endfor %}
+          </select>
+          {% if errors.paid_by %}<div class="invalid-feedback">{{ errors.paid_by }}</div>{% endif %}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="activity_id">Linked activity <span class="text-muted small">(optional)</span></label>
+          <select class="form-select {% if errors.activity_id %}is-invalid{% endif %}" id="activity_id" name="activity_id">
+            <option value="">None</option>
+            {% for a in activities %}
+              <option value="{{ a.activity_id }}" {% if form.activity_id == a.activity_id|string %}selected{% endif %}>{{ a.activity_date.strftime('%d %b') }} – {{ a.title }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.activity_id %}<div class="invalid-feedback">{{ errors.activity_id }}</div>{% endif %}
+        </div>
+      </div>
+
+      <hr class="my-4">
+
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h2 class="h6 mb-0">How should it be split? <span class="text-muted fw-normal">(FR-17)</span></h2>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Split method">
+          {% for key, label in split_methods.items() %}
+            <input type="radio" class="btn-check" name="split_method" id="split_{{ key }}" value="{{ key }}" autocomplete="off" {% if form.split_method == key %}checked{% endif %}>
+            <label class="btn btn-outline-primary" for="split_{{ key }}">{{ label }}</label>
+          {% endfor %}
+        </div>
+      </div>
+      {% if errors.split_method %}<div class="text-danger small mb-2">{{ errors.split_method }}</div>{% endif %}
+      {% if errors.participants %}<div class="alert alert-danger py-2 small mb-2">{{ errors.participants }}</div>{% endif %}
+
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 small text-muted">
+        <span id="split-hint">Checked members share the amount equally.</span>
+        <span>
+          <button class="btn btn-link btn-sm p-0 me-2" type="button" id="pick-all">Select all</button>
+          <button class="btn btn-link btn-sm p-0" type="button" id="pick-none">Clear</button>
+        </span>
+      </div>
+
+      <div class="border rounded">
+        <table class="table table-sm align-middle mb-0">
+          <tbody>
+          {% for m in members %}
+            {% set checked = m.user_id in form.participants %}
+            <tr>
+              <td class="ps-3" style="width: 2.2rem;">
+                <input class="form-check-input participant-check" type="checkbox" name="participants" value="{{ m.user_id }}" id="member_{{ m.user_id }}" {% if checked %}checked{% endif %}>
+              </td>
+              <td>
+                <label class="form-check-label d-block" for="member_{{ m.user_id }}">
+                  {{ m.full_name }}{% if m.user_id == session.user_id %} <span class="text-muted small">(you)</span>{% endif %}
+                  {% if not m.is_active %}<span class="badge text-bg-light border ms-1">deactivated</span>{% endif %}
+                </label>
+              </td>
+              <td class="pe-3 split-value-cell" style="width: 11rem;">
+                <div class="input-group input-group-sm">
+                  <input class="form-control text-end share-input" type="text" inputmode="decimal" name="value_{{ m.user_id }}" value="{{ form['values'].get(m.user_id, '') }}" placeholder="0.00" {% if not checked %}disabled{% endif %}>
+                  <span class="input-group-text split-unit">{{ form.currency_code }}</span>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="small text-muted mt-2" id="split-summary"></div>
+
+      <p class="small text-muted mt-3 mb-2">
+        {% if expense %}
+          Saving replaces the shares in one transaction (NFR-04) and notifies all affected participants.
+          The stored exchange rate is kept unless you change the currency (NFR-10).
+        {% else %}
+          The expense, its shares and the sum check run in one transaction (NFR-04); other participants are notified.
+          An expense in another currency is converted to {{ trip.base_currency }} with today's rate (NFR-10).
+        {% endif %}
+      </p>
+
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary" type="submit">{{ 'Save changes' if expense else 'Record expense' }}</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('expenses.detail', expense_id=expense.expense_id) if expense else url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  const radios = document.querySelectorAll('input[name="split_method"]');
+  const checks = document.querySelectorAll('.participant-check');
+  const cells = document.querySelectorAll('.split-value-cell');
+  const units = document.querySelectorAll('.split-unit');
+  const amountEl = document.getElementById('amount');
+  const currencyEl = document.getElementById('currency_code');
+  const hintEl = document.getElementById('split-hint');
+  const summaryEl = document.getElementById('split-summary');
+
+  function method() {
+    const r = document.querySelector('input[name="split_method"]:checked');
+    return r ? r.value : 'equal';
+  }
+
+  function num(s) {
+    const v = parseFloat((s || '').replace(',', '.'));
+    return Number.isFinite(v) ? v : 0;
+  }
+
+  function sync() {
+    const m = method();
+    const cur = currencyEl.value || '';
+    const isEqual = m === 'equal';
+    cells.forEach(c => c.classList.toggle('d-none', isEqual));
+    units.forEach(u => u.textContent = m === 'percentage' ? '%' : cur);
+
+    let count = 0;
+    let sum = 0;
+    checks.forEach(ch => {
+      const input = ch.closest('tr').querySelector('.share-input');
+      input.disabled = !ch.checked || isEqual;
+      if (ch.checked) {
+        count += 1;
+        sum += num(input.value);
+      }
+    });
+
+    const amt = num(amountEl.value);
+    if (m === 'equal') {
+      hintEl.textContent = 'Checked members share the amount equally; any leftover cent goes to the first members.';
+      summaryEl.textContent = count > 0 && amt > 0
+        ? count + ' participant(s) · about ' + (amt / count).toFixed(2) + ' ' + cur + ' each.'
+        : count + ' participant(s) selected.';
+    } else if (m === 'exact') {
+      hintEl.textContent = 'Enter each participant\u2019s exact share in ' + cur + '; they must add up to the amount.';
+      summaryEl.textContent = 'Entered: ' + sum.toFixed(2) + ' / ' + amt.toFixed(2) + ' ' + cur + '.';
+    } else {
+      hintEl.textContent = 'Enter each participant\u2019s percentage; they must add up to 100%.';
+      summaryEl.textContent = 'Entered: ' + sum.toFixed(2) + '% / 100.00%.';
+    }
+  }
+
+  radios.forEach(r => r.addEventListener('change', sync));
+  checks.forEach(c => c.addEventListener('change', sync));
+  document.querySelectorAll('.share-input').forEach(i => i.addEventListener('input', sync));
+  amountEl.addEventListener('input', sync);
+  currencyEl.addEventListener('change', sync);
+  document.getElementById('pick-all').addEventListener('click', () => { checks.forEach(c => c.checked = true); sync(); });
+  document.getElementById('pick-none').addEventListener('click', () => { checks.forEach(c => c.checked = false); sync(); });
+  sync();
+})();
+</script>
+{% endblock %}

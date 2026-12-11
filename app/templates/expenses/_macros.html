@@ -1,0 +1,10 @@
+{% macro money(value, currency=None) -%}
+  {%- if value is none -%}–{%- else -%}
+  {{ '{:,.2f}'.format(value) }}{% if currency %} <span class="text-muted small">{{ currency }}</span>{% endif %}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro split_badge(method, labels) -%}
+  {%- set colors = {'equal': 'primary', 'exact': 'info', 'percentage': 'secondary'} -%}
+  <span class="badge text-bg-{{ colors.get(method, 'light') }}">{{ labels.get(method, method) }}</span>
+{%- endmacro %}

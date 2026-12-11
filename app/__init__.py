@@ -23,6 +23,7 @@ def create_app(config_class=Config):
     from .admin.routes import bp as admin_bp
     from .trips.routes import bp as trips_bp
     from .account.routes import bp as account_bp
+    from .expenses.routes import bp as expenses_bp
     from .payments.routes import bp as payments_bp
     from .notifications.routes import bp as notifications_bp
 
@@ -31,6 +32,7 @@ def create_app(config_class=Config):
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(trips_bp, url_prefix="/trips")
     app.register_blueprint(account_bp, url_prefix="/account")
+    app.register_blueprint(expenses_bp, url_prefix="/expenses")
     app.register_blueprint(payments_bp, url_prefix="/payments")
     app.register_blueprint(notifications_bp, url_prefix="/notifications")
 
