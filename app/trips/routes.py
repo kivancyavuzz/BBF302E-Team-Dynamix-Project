@@ -5,6 +5,7 @@ FR-08 stops of the route, FR-09 invitations, FR-10 roles and leaving (Q-09).
 All SQL is in sql.py; multi-step changes run in one transaction (db.transaction).
 """
 
+import re
 from datetime import date
 
 import psycopg2.errors
@@ -19,6 +20,8 @@ from . import sql
 bp = Blueprint("trips", __name__)
 
 PHASES = ("upcoming", "ongoing", "past", "archived")
+SINGULAR = {"stops": "stop", "activities": "activity", "reservations": "reservation",
+            "expenses": "expense"}
 
 
 class RuleError(Exception):
@@ -27,6 +30,18 @@ class RuleError(Exception):
 
 def _uid():
     return session["user_id"]
+
+
+def _text(source, key):
+    """A form or query value as text. NUL characters cannot be stored in
+    PostgreSQL text, so they are dropped instead of failing the request."""
+    return source.get(key, "").replace("\x00", "").strip()
+
+
+# IANA Region/City names only; Etc/GMT+3 style offsets ignore daylight saving
+# (and have an inverted sign), so they are refused like in is_valid_timezone().
+ZONE_NAME = re.compile(r"(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)"
+                       r"(/[A-Za-z0-9_+-]+)+")
 
 
 def _date(value):
@@ -73,7 +88,7 @@ def pending_invitations():
 @bp.route("/")
 @login_required
 def index():
-    city = request.args.get("city", "").strip()
+    city = _text(request.args, "city")[:100]
     phase = request.args.get("phase", "")
     if phase not in PHASES:
         phase = ""
@@ -94,8 +109,8 @@ def index():
 # ---------------------------------------------------------------------------
 # FR-06  Create a trip / FR-07 edit it
 # ---------------------------------------------------------------------------
-def _read_trip_form():
-    form = {k: request.form.get(k, "").strip()
+def _read_trip_form(currencies):
+    form = {k: _text(request.form, k)
             for k in ("name", "description", "start_date", "end_date", "base_currency")}
     errors = {}
     if not form["name"]:
@@ -109,7 +124,7 @@ def _read_trip_form():
         errors["end_date"] = "Pick an end date."
     elif start and end < start:
         errors["end_date"] = "The trip cannot end before it starts."
-    if not form["base_currency"]:
+    if form["base_currency"] not in {c["currency_code"] for c in currencies}:
         errors["base_currency"] = "Choose the currency the trip's money is counted in."
     values = dict(form, start_date=start, end_date=end,
                   description=form["description"] or None, user_id=_uid())
@@ -121,7 +136,7 @@ def _read_trip_form():
 def create():
     currencies = query(sql.CURRENCIES)
     if request.method == "POST":
-        form, errors, values = _read_trip_form()
+        form, errors, values = _read_trip_form(currencies)
         if not errors:
             try:
                 # FR-06: the trip and its creator as first organizer, one transaction.
@@ -152,15 +167,25 @@ def edit(trip_id):
         return redirect(url_for("trips.detail", trip_id=trip_id))
     currencies = query(sql.CURRENCIES)
     if request.method == "POST":
-        form, errors, values = _read_trip_form()
+        form, errors, values = _read_trip_form(currencies)
+        if trip["has_money"] and form["base_currency"] != trip["base_currency"]:
+            errors["base_currency"] = ("The base currency cannot change once expenses or "
+                                       "payments are recorded: they were converted into it.")
         if not errors:
             values["trip_id"] = trip_id
             try:
                 with transaction() as cur:
+                    cur.execute(sql.LOCK_TRIP, values)   # no stop is added meanwhile
+                    cur.execute(sql.OUTSIDE_NEW_DATES, values)
+                    outside = [f"{n} {kind if n != 1 else SINGULAR[kind]}"
+                               for kind, n in cur.fetchone().items() if n]
+                    if outside:
+                        raise RuleError(f"{', '.join(outside)} would fall outside the new "
+                                        f"dates. Move or delete them first.")
                     cur.execute(sql.TRIP_UPDATE, values)
                     if cur.rowcount == 0:
-                        raise RuleError("Every stop must stay inside the trip's dates. "
-                                        "Move or delete the stops first.")
+                        raise RuleError("The trip could not be changed. Reload the page "
+                                        "and try again.")
             except RuleError as e:
                 errors["start_date"] = str(e)
             except psycopg2.errors.CheckViolation:
@@ -232,7 +257,7 @@ def delete(trip_id):
 # FR-08  Stops of the route
 # ---------------------------------------------------------------------------
 def _read_stop_form(trip):
-    form = {k: request.form.get(k, "").strip()
+    form = {k: _text(request.form, k)
             for k in ("city", "country", "timezone", "arrival_date", "departure_date")}
     errors = {}
     for key, label in (("city", "city"), ("country", "country")):
@@ -242,6 +267,8 @@ def _read_stop_form(trip):
             errors[key] = f"The {label} can be at most 100 characters."
     if not form["timezone"]:
         errors["timezone"] = "Choose the time zone of the city, e.g. Asia/Tokyo."
+    elif len(form["timezone"]) > 64 or not ZONE_NAME.fullmatch(form["timezone"]):
+        errors["timezone"] = "Unknown time zone. Use a Region/City name such as Europe/Rome."
     arrival, departure = _date(form["arrival_date"]), _date(form["departure_date"])
     if arrival is None:
         errors["arrival_date"] = "Pick the arrival date."
@@ -390,7 +417,7 @@ def invite(trip_id):
     require_organizer(trip)
     if not editable(trip):
         return redirect(url_for("trips.detail", trip_id=trip_id))
-    email = request.form.get("email", "").strip().lower()
+    email = _text(request.form, "email").lower()[:255]
     user = query(sql.USER_BY_EMAIL, {"email": email}, one=True) if email else None
     error = None
     if user is None or not user["is_active"]:

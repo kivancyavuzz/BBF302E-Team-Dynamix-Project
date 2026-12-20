@@ -24,13 +24,14 @@
       </div>
       <div class="mb-3">
         <label class="form-label" for="base_currency">Base currency</label>
-        <select class="form-select {% if errors.base_currency %}is-invalid{% endif %}" id="base_currency" name="base_currency">
+        <select class="form-select {% if errors.base_currency %}is-invalid{% endif %}" id="base_currency" name="base_currency"{% if trip and trip.has_money %} disabled{% endif %}>
           {% for c in currencies %}
             <option value="{{ c.currency_code }}" {% if form.get('base_currency') == c.currency_code %}selected{% endif %}>{{ c.currency_code }} · {{ c.name }}</option>
           {% endfor %}
         </select>
+        {% if trip and trip.has_money %}<input type="hidden" name="base_currency" value="{{ trip.base_currency }}">{% endif %}
         {% if errors.base_currency %}<div class="invalid-feedback">{{ errors.base_currency }}</div>{% endif %}
-        <div class="form-text">Balances and totals of the trip are shown in this currency.</div>
+        <div class="form-text">Balances and totals of the trip are shown in this currency.{% if trip and trip.has_money %} It cannot be changed any more: the expenses and payments of the trip were converted into it.{% endif %}</div>
       </div>
       {% if not trip %}<p class="text-muted small">You become the trip's first organizer.</p>{% endif %}
       <div class="d-flex gap-2">

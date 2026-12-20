@@ -186,8 +186,24 @@ INSERT INTO trip_members (trip_id, user_id, member_role)
 VALUES (%(trip_id)s, %(user_id)s, 'organizer')
 """
 
-# Only an organizer of an active trip may edit it, and every stop must stay
-# inside the new dates.
+# What would fall outside new trip dates: stops (FR-08) and the activities,
+# reservations and expenses of the other modules, which all must lie inside
+# the trip (FR-11, FR-14, FR-16). The edit is refused while any count is > 0.
+OUTSIDE_NEW_DATES = """
+SELECT
+  (SELECT COUNT(*) FROM trip_destinations d WHERE d.trip_id = %(trip_id)s
+     AND (d.arrival_date < %(start_date)s OR d.departure_date > %(end_date)s)) AS stops,
+  (SELECT COUNT(*) FROM activities a WHERE a.trip_id = %(trip_id)s
+     AND a.activity_date NOT BETWEEN %(start_date)s AND %(end_date)s)          AS activities,
+  (SELECT COUNT(*) FROM reservations r WHERE r.trip_id = %(trip_id)s
+     AND r.start_datetime::date NOT BETWEEN %(start_date)s AND %(end_date)s)   AS reservations,
+  (SELECT COUNT(*) FROM expenses e WHERE e.trip_id = %(trip_id)s
+     AND e.expense_date NOT BETWEEN %(start_date)s AND %(end_date)s)           AS expenses
+"""
+
+# Only an organizer of an active trip may edit it; nothing of the trip may fall
+# outside the new dates, and the base currency stays fixed once money is
+# recorded (every exchange_rate is a rate to it, NFR-10).
 TRIP_UPDATE = """
 UPDATE trips t
 SET name = %(name)s, description = %(description)s, start_date = %(start_date)s,
@@ -200,6 +216,18 @@ WHERE t.trip_id = %(trip_id)s
   AND NOT EXISTS (SELECT 1 FROM trip_destinations d
                   WHERE d.trip_id = t.trip_id
                     AND (d.arrival_date < %(start_date)s OR d.departure_date > %(end_date)s))
+  AND NOT EXISTS (SELECT 1 FROM activities a
+                  WHERE a.trip_id = t.trip_id
+                    AND a.activity_date NOT BETWEEN %(start_date)s AND %(end_date)s)
+  AND NOT EXISTS (SELECT 1 FROM reservations r
+                  WHERE r.trip_id = t.trip_id
+                    AND r.start_datetime::date NOT BETWEEN %(start_date)s AND %(end_date)s)
+  AND NOT EXISTS (SELECT 1 FROM expenses e
+                  WHERE e.trip_id = t.trip_id
+                    AND e.expense_date NOT BETWEEN %(start_date)s AND %(end_date)s)
+  AND (t.base_currency = %(base_currency)s
+       OR (NOT EXISTS (SELECT 1 FROM expenses e WHERE e.trip_id = t.trip_id)
+           AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.trip_id = t.trip_id)))
 RETURNING trip_id
 """
 
