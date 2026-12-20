@@ -18,7 +18,11 @@ CREATE TABLE activities (
     est_cost_per_person  NUMERIC(12,2) CHECK (est_cost_per_person >= 0),
     notes                TEXT,
     created_at           TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CHECK (end_time IS NULL OR start_time IS NULL OR end_time > start_time)
+    CHECK (end_time IS NULL OR start_time IS NULL OR end_time > start_time),
+    -- (trip_id, activity_id) is a superkey; it is the target of the
+    -- reservation -> activity link below, so a reservation can only be linked
+    -- to an activity of its own trip.
+    UNIQUE (trip_id, activity_id)
 );
 
 CREATE TABLE activity_participants (
@@ -35,8 +39,7 @@ CREATE TABLE reservations (
     reservation_id     INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     trip_id            INTEGER       NOT NULL
                                      REFERENCES trips(trip_id) ON DELETE CASCADE,
-    activity_id        INTEGER       REFERENCES activities(activity_id)
-                                     ON DELETE SET NULL,
+    activity_id        INTEGER,
     created_by         INTEGER       NOT NULL REFERENCES users(user_id),
     reservation_type   VARCHAR(20)   NOT NULL
                                      CHECK (reservation_type IN ('accommodation', 'flight',
@@ -52,5 +55,13 @@ CREATE TABLE reservations (
                                      CHECK (status IN ('pending', 'confirmed', 'cancelled')),
     created_at         TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at         TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CHECK (end_datetime IS NULL OR end_datetime >= start_datetime)
+    CHECK (end_datetime IS NULL OR end_datetime >= start_datetime),
+    -- Optional link to an activity of the same trip (FR-14). The pair is
+    -- checked only when activity_id is set (MATCH SIMPLE). Deleting the
+    -- activity clears only activity_id; the reservation stays in its trip
+    -- (PostgreSQL 15+ column list for SET NULL).
+    CONSTRAINT reservations_activity_id_fkey
+        FOREIGN KEY (trip_id, activity_id)
+        REFERENCES activities (trip_id, activity_id)
+        ON DELETE SET NULL (activity_id)
 );
