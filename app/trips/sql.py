@@ -241,6 +241,13 @@ WHERE t.trip_id = %(trip_id)s AND t.status = 'active'
 RETURNING trip_id
 """
 
+# An archived trip is read-only: its open invitations are cancelled with it.
+INVITATIONS_CANCEL_OPEN = """
+UPDATE trip_invitations
+SET status = 'cancelled', responded_at = CURRENT_TIMESTAMP
+WHERE trip_id = %(trip_id)s AND status = 'pending'
+"""
+
 # ON DELETE RESTRICT on expenses / payments refuses a trip with money records;
 # the NOT EXISTS checks state the same rule so the result is 0 rows, not an error.
 TRIP_DELETE = """

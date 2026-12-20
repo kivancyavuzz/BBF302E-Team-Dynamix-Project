@@ -229,6 +229,8 @@ def archive(trip_id):
     with transaction() as cur:
         cur.execute(sql.TRIP_ARCHIVE, {"trip_id": trip_id, "user_id": _uid()})
         done = cur.rowcount == 1
+        if done:
+            cur.execute(sql.INVITATIONS_CANCEL_OPEN, {"trip_id": trip_id})
     flash("Trip archived. It stays readable but can no longer be changed." if done
           else "This trip is already archived.", "success" if done else "info")
     return redirect(url_for("trips.detail", trip_id=trip_id))
@@ -449,6 +451,8 @@ def invite(trip_id):
 def cancel_invitation(trip_id, invitation_id):
     trip = load_trip(trip_id)
     require_organizer(trip)
+    if not editable(trip):
+        return redirect(url_for("trips.detail", trip_id=trip_id))
     with transaction() as cur:
         cur.execute(sql.CANCEL, {"trip_id": trip_id, "invitation_id": invitation_id,
                                  "user_id": _uid()})
