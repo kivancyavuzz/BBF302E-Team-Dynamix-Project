@@ -2,7 +2,8 @@
 
 FR-21 balances of a trip (Q-01), FR-22 settlement suggestions (Q-02),
 FR-23 record a payment and confirm / reject it, FR-24 edit or withdraw a
-pending payment (payer or organizer), Q-12 the user's balances in all trips. Every statement is the Flask version of
+pending payment (payer or organizer), Q-12 the user's balances in all trips.
+Every statement is the Flask version of
 sql/crud/05_omer_payments_notifications_crud.sql or sql/queries/05_omer_queries.sql:
 psql variables became psycopg2 placeholders (%(name)s), values are never put
 into the SQL text (NFR-03).
@@ -33,12 +34,20 @@ NET = """
 TRIP = """
 SELECT t.trip_id, t.name, t.start_date, t.end_date, t.status, t.base_currency,
        c.symbol AS currency_symbol, c.rate_to_try,
+       trip_local_now(t.trip_id)::date AS today,        -- the date where the trip is
        m.member_role AS my_role
 FROM trips t
 JOIN currencies c ON c.currency_code = t.base_currency
 LEFT JOIN trip_members m ON m.trip_id = t.trip_id AND m.user_id = %(user_id)s
 WHERE t.trip_id = %(trip_id)s
 """
+
+# Concurrency: every change of a payment first locks its trip. FOR SHARE lets
+# members write payments side by side, but waits for (and blocks) a transaction
+# that removes a member (FOR UPDATE in the trips module) or archives the trip.
+# The next statement then sees the new state, so no payment is written to
+# somebody who has just left or in a trip that was just archived.
+LOCK_TRIP = "SELECT trip_id FROM trips WHERE trip_id = %(trip_id)s FOR SHARE"
 
 CURRENCIES = """
 SELECT currency_code, name, symbol, rate_to_try
@@ -170,6 +179,7 @@ _ORGANIZER = """EXISTS (SELECT 1 FROM trip_members o
 # may see it.
 PAYMENT_ONE = f"""
 SELECT p.*, t.name AS trip_name, t.status AS trip_status, t.base_currency,
+       trip_local_now(t.trip_id)::date AS today,
        payer.full_name AS payer, receiver.full_name AS receiver,
        {_ORGANIZER.format(p='p')} AS i_am_organizer
 FROM payments p
@@ -236,7 +246,9 @@ RETURNING p.payment_id, p.trip_id, p.payer_id, p.receiver_id, p.amount, p.curren
 # FR-23  UPDATE (confirm / reject): only the receiver, only a pending payment.
 # One statement with a data-modifying CTE: the changed row is used to notify
 # the payer, so both happen together or not at all. A second click changes
-# 0 rows and notifies nobody.
+# 0 rows and notifies nobody. seen_amount / seen_currency are the values the
+# receiver had on the screen: if the payer edited the payment in the meantime,
+# 0 rows change, so nobody confirms an amount they never saw.
 # ---------------------------------------------------------------------------
 RESPOND = """
 WITH answered AS (
@@ -245,6 +257,7 @@ WITH answered AS (
     FROM trips t
     WHERE p.payment_id = %(payment_id)s AND p.receiver_id = %(user_id)s
       AND p.status = 'pending'
+      AND p.amount = %(seen_amount)s AND p.currency_code = %(seen_currency)s
       AND t.trip_id = p.trip_id AND t.status = 'active'
     RETURNING p.payment_id, p.trip_id, p.payer_id, p.receiver_id,
               p.amount, p.currency_code, t.name AS trip_name

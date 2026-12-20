@@ -69,7 +69,7 @@ def index():
     kind = request.args.get("type", "")
     if kind not in TYPES:
         kind = ""
-    page = max(request.args.get("page", 1, type=int), 1)
+    page = min(max(request.args.get("page", 1, type=int), 1), 1_000_000)   # OFFSET is a BIGINT
     rows = query(sql.INBOX, {"user_id": _uid(), "unread_only": unread_only,
                              "notif_type": kind, "limit": PER_PAGE,
                              "offset": (page - 1) * PER_PAGE})

@@ -13,6 +13,20 @@
   <span class="badge text-bg-{{ colors.get(status, 'light') }} text-capitalize">{{ status }}</span>
 {%- endmacro %}
 
+{# Confirm / Reject buttons of the receiver (FR-23). The amount on the screen is sent
+   back, so an edit by the payer in the meantime is not confirmed unseen. #}
+{% macro answer_buttons(p, next='') %}
+  {%- for action in ('confirm', 'reject') %}
+  <form class="d-inline" method="post" action="{{ url_for('payments.' ~ action, payment_id=p.payment_id) }}"{% if action == 'reject' %} onsubmit="return confirm('Reject this payment? It will not count in the balances.');"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="seen_amount" value="{{ p.amount }}">
+    <input type="hidden" name="seen_currency" value="{{ p.currency_code }}">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button class="btn {{ 'btn-success' if action == 'confirm' else 'btn-outline-danger' }} btn-sm" type="submit">{{ action|capitalize }}</button>
+  </form>
+  {%- endfor %}
+{% endmacro %}
+
 {# The fields of a payment, shared by "record a payment" and "edit payment". #}
 {% macro payment_fields(form, errors, receivers, currencies, methods) %}
   <div class="row g-3">

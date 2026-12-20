@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "payments/_macros.html" import money, balance_cell %}
+{% from "payments/_macros.html" import answer_buttons, money, balance_cell %}
 {% block title %}My money{% endblock %}
 {% block content %}
 <h1 class="h3 mb-3">My money</h1>
@@ -35,16 +35,7 @@
         </span>
         {% if p.trip_status == 'active' %}
         <span class="text-nowrap">
-          <form class="d-inline" method="post" action="{{ url_for('payments.confirm', payment_id=p.payment_id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="next" value="{{ url_for('payments.index') }}#to-confirm">
-            <button class="btn btn-success btn-sm" type="submit">Confirm</button>
-          </form>
-          <form class="d-inline" method="post" action="{{ url_for('payments.reject', payment_id=p.payment_id) }}" onsubmit="return confirm('Reject this payment? It will not count in the balances.');">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="next" value="{{ url_for('payments.index') }}#to-confirm">
-            <button class="btn btn-outline-danger btn-sm" type="submit">Reject</button>
-          </form>
+          {{ answer_buttons(p, url_for('payments.index') ~ '#to-confirm') }}
         </span>
         {% else %}
           <span class="small text-muted">trip archived</span>

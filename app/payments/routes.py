@@ -74,8 +74,24 @@ def can_change(payment):
     return payment["payer_id"] == _uid() or payment["i_am_organizer"]
 
 
-def _read_form(receivers, currencies):
-    form = {k: request.form.get(k, "").strip()
+def _amount(value):
+    """A form value as a Decimal, or None if it is no usable number."""
+    try:
+        amount = Decimal(value.strip().replace(",", "."))
+    except InvalidOperation:
+        return None
+    return amount if amount.is_finite() and abs(amount.adjusted()) < 20 else None
+
+
+def _latest_day(trip):
+    """The last day a payment can have: today, in the user's city or at the trip
+    (it can already be tomorrow in Tokyo)."""
+    return max(date.today(), trip["today"])
+
+
+def _read_form(receivers, currencies, latest_day):
+    # PostgreSQL text cannot hold NUL characters: they are dropped, not an error.
+    form = {k: request.form.get(k, "").replace("\x00", "").strip()
             for k in ("receiver_id", "amount", "currency_code", "payment_date", "method", "note")}
     errors = {}
 
@@ -87,20 +103,15 @@ def _read_form(receivers, currencies):
     if receiver_id not in receiver_ids:
         errors["receiver_id"] = "Choose the member you paid."
 
-    try:
-        amount = Decimal(form["amount"].replace(",", "."))
-        if not amount.is_finite():
-            raise InvalidOperation
-    except InvalidOperation:
-        amount = None
+    amount = _amount(form["amount"])
+    if amount is None:
         errors["amount"] = "Enter an amount, e.g. 250.00."
-    else:
-        if amount <= 0:
-            errors["amount"] = "The amount must be greater than 0."
-        elif amount > MAX_AMOUNT:
-            errors["amount"] = "The amount is too large."
-        elif amount != amount.quantize(Decimal("0.01")):
-            errors["amount"] = "Use at most two decimals."
+    elif amount <= 0:
+        errors["amount"] = "The amount must be greater than 0."
+    elif amount > MAX_AMOUNT:
+        errors["amount"] = "The amount is too large."
+    elif amount != amount.quantize(Decimal("0.01")):
+        errors["amount"] = "Use at most two decimals."
 
     if form["currency_code"] not in {c["currency_code"] for c in currencies}:
         errors["currency_code"] = "Choose a currency."
@@ -111,7 +122,7 @@ def _read_form(receivers, currencies):
         payment_date = None
         errors["payment_date"] = "Pick the day you paid."
     else:
-        if payment_date > date.today():
+        if payment_date > latest_day:
             errors["payment_date"] = "The payment date cannot be in the future."
 
     if form["method"] not in METHODS:
@@ -165,7 +176,7 @@ def _render_trip(trip, form=None, errors=None, status_code=200):
         form = {"receiver_id": request.args.get("to", ""),
                 "amount": request.args.get("amount", ""),
                 "currency_code": trip["base_currency"],
-                "payment_date": date.today().isoformat(),
+                "payment_date": _latest_day(trip).isoformat(),
                 "method": "bank_transfer", "note": ""}
     return render_template(
         "payments/trip.html", trip=trip,
@@ -193,11 +204,12 @@ def create(trip_id):
         return redirect(url_for("payments.trip", trip_id=trip_id))
     receivers = query(sql.RECEIVERS, {"trip_id": trip_id, "user_id": _uid()})
     currencies = query(sql.CURRENCIES, {"base": trip["base_currency"]})
-    form, errors, values = _read_form(receivers, currencies)
+    form, errors, values = _read_form(receivers, currencies, _latest_day(trip))
     if not errors:
         try:
             # FR-23: the payment and the receiver's notification in one transaction.
             with transaction() as cur:
+                cur.execute(sql.LOCK_TRIP, {"trip_id": trip_id})
                 cur.execute(sql.PAYMENT_INSERT, dict(values, trip_id=trip_id))
                 row = cur.fetchone()
                 if row:
@@ -241,10 +253,11 @@ def edit(payment_id):
     currencies = query(sql.CURRENCIES, {"base": payment["base_currency"]})
     errors = {}
     if request.method == "POST":
-        form, errors, values = _read_form(receivers, currencies)
+        form, errors, values = _read_form(receivers, currencies, _latest_day(payment))
         if not errors:
             try:
                 with transaction() as cur:
+                    cur.execute(sql.LOCK_TRIP, {"trip_id": payment["trip_id"]})
                     cur.execute(sql.PAYMENT_UPDATE, dict(values, payment_id=payment_id))
                     row = cur.fetchone()
                     if row:
@@ -287,6 +300,7 @@ def withdraw(payment_id):
     if not can_change(payment):
         abort(403)
     with transaction() as cur:
+        cur.execute(sql.LOCK_TRIP, {"trip_id": payment["trip_id"]})
         cur.execute(sql.PAYMENT_DELETE, {"payment_id": payment_id, "user_id": _uid()})
         row = cur.fetchone()
         if row:
@@ -309,9 +323,13 @@ def _respond(payment_id, status):
     payment = load_payment(payment_id)
     if payment["receiver_id"] != _uid():
         abort(403)
+    # The amount the receiver saw next to the button (hidden fields of the form).
+    seen = {"seen_amount": _amount(request.form.get("seen_amount", "")),
+            "seen_currency": request.form.get("seen_currency", "").replace("\x00", "")}
     with transaction() as cur:
-        cur.execute(sql.RESPOND, {"payment_id": payment_id, "user_id": _uid(),
-                                  "status": status})
+        cur.execute(sql.LOCK_TRIP, {"trip_id": payment["trip_id"]})
+        cur.execute(sql.RESPOND, dict(seen, payment_id=payment_id, user_id=_uid(),
+                                      status=status))
         done = cur.rowcount == 1
     if done and status == "confirmed":
         flash(f"Payment of {payment['amount']} {payment['currency_code']} from "
@@ -319,6 +337,10 @@ def _respond(payment_id, status):
     elif done:
         flash(f"Payment from {payment['payer']} rejected. It stays in the history "
               f"but does not change any balance.", "success")
+    elif payment["status"] == "pending" and payment["trip_status"] == "active":
+        flash(f"{payment['payer']} changed this payment while your page was open. It is now "
+              f"{payment['amount']} {payment['currency_code']}: check it and answer again.",
+              "warning")
     else:
         flash("This payment was already answered or withdrawn, or the trip is archived.", "info")
     return redirect(_next(url_for("payments.trip", trip_id=payment["trip_id"]) + "#history"))

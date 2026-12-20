@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "payments/_macros.html" import money, balance_cell, status_badge, payment_fields %}
+{% from "payments/_macros.html" import answer_buttons, money, balance_cell, status_badge, payment_fields %}
 {% block title %}Money · {{ trip.name }}{% endblock %}
 {% block content %}
 {% set active = trip.status == 'active' %}
@@ -69,13 +69,15 @@
           {{ money(s.amount, trip.base_currency) }}
           {% if s.already_pending %}<span class="badge text-bg-warning ms-1">{{ money(s.already_pending) }} already sent, waiting for confirmation</span>{% endif %}
         </span>
-        {% if active and s.payer_id == uid and s.receiver_active %}
-          <a class="btn btn-sm btn-primary" href="{{ url_for('payments.trip', trip_id=trip.trip_id, to=s.receiver_id, amount=s.amount) }}#new">I paid this</a>
+        {# only the part that is not already sent, so nobody pays twice #}
+        {% set left = s.amount - s.already_pending %}
+        {% if active and s.payer_id == uid and s.receiver_active and left > 0 %}
+          <a class="btn btn-sm btn-primary" href="{{ url_for('payments.trip', trip_id=trip.trip_id, to=s.receiver_id, amount=left) }}#new">I paid this</a>
         {% endif %}
       </li>
     {% endfor %}
     </ul>
-    <div class="card-footer small text-muted">The fewest payments that settle everybody (at most members − 1).</div>
+    <div class="card-footer small text-muted">These payments settle everybody: at most members − 1 of them.</div>
   </div>
   {% else %}
     <div class="alert alert-success py-2">Everybody is settled up.</div>
@@ -132,14 +134,7 @@
           <td class="text-end pe-3 text-nowrap">
             {% if active and p.status == 'pending' %}
               {% if p.receiver_id == uid %}
-                <form class="d-inline" method="post" action="{{ url_for('payments.confirm', payment_id=p.payment_id) }}">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="btn btn-success btn-sm" type="submit">Confirm</button>
-                </form>
-                <form class="d-inline" method="post" action="{{ url_for('payments.reject', payment_id=p.payment_id) }}" onsubmit="return confirm('Reject this payment? It will not count in the balances.');">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="btn btn-outline-danger btn-sm" type="submit">Reject</button>
-                </form>
+                {{ answer_buttons(p) }}
               {% elif p.payer_id == uid or organizer %}
                 <a class="btn btn-link btn-sm px-1" href="{{ url_for('payments.edit', payment_id=p.payment_id) }}">Edit</a>
                 <form class="d-inline" method="post" action="{{ url_for('payments.withdraw', payment_id=p.payment_id) }}" onsubmit="return confirm('Withdraw this payment?');">
