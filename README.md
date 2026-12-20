@@ -121,12 +121,24 @@ Demo logins:
   - *Expense categories / Activity types*: add, edit, activate / deactivate; deleting a used
     value deactivates it instead.
 
+- **CSRF protection** (NFR-03, `app/auth/csrf.py`): every session gets a random token in
+  its signed cookie, and every POST form sends it back in a hidden `csrf_token` field
+  (`{{ csrf_token() }}` in the templates). A POST without the token, or with a token of
+  another session, is refused with HTTP 400 before any view or SQL runs. New POST forms
+  must include the field; `tests/csrf_check.py` fails if one is missing.
+
 SQL: `app/admin/sql.py` and `app/account/sql.py`, routes: `app/admin/routes.py`,
 `app/account/routes.py`, `app/auth/routes.py`.
 
 Constraint tests for the users and reference tables (all changes are rolled back):
 ```
 psql -U postgres -d team_dynamix -f sql/tests/01_kivanc_constraint_tests.sql
+```
+
+CSRF test (checks every POST form and that requests without a valid token are refused;
+it changes nothing in the database):
+```
+python tests/csrf_check.py
 ```
 
 ## Trips module (FR-06 - FR-10)
