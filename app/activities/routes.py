@@ -189,7 +189,9 @@ def detail(activity_id):
 def _read_activity_form(trip, types):
     keys = ("title", "type_id", "activity_date", "start_time", "end_time",
             "location", "est_cost", "notes")
-    form = {k: request.form.get(k, "").strip() for k in keys}
+    # A NUL character cannot be stored in PostgreSQL text; it is dropped, as in
+    # the trips and payments forms.
+    form = {k: request.form.get(k, "").replace("\x00", "").strip() for k in keys}
     errors = {}
 
     if not form["title"]:
@@ -437,7 +439,9 @@ def reservations(trip_id):
 def _read_reservation_form(trip, activities, currencies):
     keys = ("reservation_type", "provider", "confirmation_code", "start_datetime",
             "end_datetime", "address", "cost", "currency_code", "status", "activity_id")
-    form = {k: request.form.get(k, "").strip() for k in keys}
+    # A NUL character cannot be stored in PostgreSQL text; it is dropped, as in
+    # the trips and payments forms.
+    form = {k: request.form.get(k, "").replace("\x00", "").strip() for k in keys}
     errors = {}
 
     if form["reservation_type"] not in RESERVATION_TYPES:
