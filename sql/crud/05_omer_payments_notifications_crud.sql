@@ -173,7 +173,8 @@ ORDER BY p.created_at;
 -- organizer of the trip may edit, and only while the payment is still pending.
 -- (:payer_id is the user doing the change; in Flask it is the logged-in user.)
 UPDATE payments
-SET amount = :full_amount, note = 'Paying back my share (corrected).'
+SET amount = :full_amount, note = 'Paying back my share (corrected).',
+    updated_at = CURRENT_TIMESTAMP
 WHERE payment_id = :new_payment_id AND status = 'pending'
   AND (payer_id = :payer_id
        OR EXISTS (SELECT 1 FROM trip_members o

@@ -1,7 +1,7 @@
 -- Team Dynamix - BBF 302E
 -- Owner: Ömer Faruk Güveloğlu
 -- Tables: payments, notifications
--- Matches Milestone 2, Section 6, Tables 14-15.
+-- Matches Milestone 2, Section 6, Tables 14-15, plus payments.updated_at (NFR-10).
 
 CREATE TABLE payments (
     payment_id     INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -19,7 +19,10 @@ CREATE TABLE payments (
     note           VARCHAR(255),
     status         VARCHAR(10)   NOT NULL DEFAULT 'pending'
                                  CHECK (status IN ('pending', 'confirmed', 'rejected')),
+    -- NFR-10: payer_id is also who recorded the payment (only the payer can record it),
+    -- updated_at is the last edit, responded_at the moment it was confirmed or rejected.
     created_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     responded_at   TIMESTAMP,
     CHECK (receiver_id <> payer_id)
 );

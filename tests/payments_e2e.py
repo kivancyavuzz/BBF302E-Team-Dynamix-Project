@@ -212,7 +212,8 @@ def run():
     # The receiver answers what they saw, not what the payer made of it meanwhile.
     old_page = text(anna.get(page))
     ben.post(f"/payments/{pid}/edit", form(anna, "60"))
-    check(payment(pid, "amount") == 60, "Ben corrects the pending payment to 60 EUR")
+    check(payment(pid, "amount") == 60 and payment(pid, "updated_at") > payment(pid, "created_at"),
+          "Ben corrects the pending payment to 60 EUR, updated_at keeps the moment (NFR-10)")
     r = anna.post(f"/payments/{pid}/confirm", answer_form(old_page, pid, "confirm"), follow=True)
     check(payment(pid, "status") == "pending" and "changed" in text(r),
           "Confirm on an old page (40 EUR) does not confirm the changed payment (60 EUR)")
@@ -228,7 +229,8 @@ def run():
     fields = answer_form(text(anna.get(page)), pid, "confirm")
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda _: anna.post(f"/payments/{pid}/confirm", fields), range(4)))
-    check(payment(pid, "status") == "confirmed" and payment(pid, "responded_at") is not None,
+    check(payment(pid, "status") == "confirmed"
+          and payment(pid, "responded_at") > payment(pid, "updated_at"),
           "Anna confirms the payment")
     check(ben.unread("payment_status") == before + 1, "four clicks at the same time notify Ben only once")
     b = balances()

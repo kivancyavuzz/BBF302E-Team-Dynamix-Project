@@ -131,7 +131,7 @@ timed AS (
     FROM rows r
 )
 INSERT INTO payments (trip_id, payer_id, receiver_id, amount, currency_code, exchange_rate,
-                      payment_date, method, note, status, created_at, responded_at)
+                      payment_date, method, note, status, created_at, updated_at, responded_at)
 SELECT trip_id, payer_id, receiver_id, amount, cur, rate,
        created_ts::DATE AS payment_date,
        (ARRAY['bank_transfer', 'cash', 'bank_transfer', 'card', 'other'])[(trip_id + k) % 5 + 1],
@@ -141,6 +141,7 @@ SELECT trip_id, payer_id, receiver_id, amount, cur, rate,
             WHEN (trip_id + k) % 3 = 0 THEN 'Settling up for ' || trip_name || '.' END,
        status,
        created_ts,
+       created_ts,                               -- updated_at: never edited
        CASE WHEN status = 'pending' THEN NULL
             ELSE LEAST(created_ts + ((trip_id * 11 + k * 29) % 900 + 15) * INTERVAL '1 minute',
                        limit_ts - INTERVAL '1 hour', now_ts) END

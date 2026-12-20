@@ -159,11 +159,13 @@ FROM (
     HAVING ABS(SUM(b.net)) >= 0.01
 ) off;
 
--- Consistency of the sample data: answered payments have responded_at, pending ones do not.
+-- Consistency of the sample data: answered payments have responded_at, pending ones do not,
+-- and a payment is recorded, edited (updated_at, NFR-10) and answered in this order.
 SELECT CASE WHEN COUNT(*) = 0 THEN 'PASS' ELSE 'FAIL' END
-       || '  responded_at is set exactly for answered payments (' || COUNT(*) || ' rows off)' AS result
+       || '  responded_at is set exactly for answered payments, after updated_at (' || COUNT(*) || ' rows off)' AS result
 FROM payments
-WHERE (status = 'pending') <> (responded_at IS NULL);
+WHERE (status = 'pending') <> (responded_at IS NULL)
+   OR updated_at < created_at OR responded_at < updated_at;
 
 ROLLBACK;
 \echo 'Tests finished - all test data rolled back.'

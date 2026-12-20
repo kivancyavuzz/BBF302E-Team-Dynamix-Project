@@ -312,7 +312,8 @@ Log in and open **My money** in the menu, or **Balances & payments** on a trip p
   in the meantime, nothing changes and the receiver is asked to check the new amount.
 - **Edit / withdraw a pending payment** (FR-24): the payer or an organizer of the trip. The
   other side is notified. A confirmed payment is never changed; a mistake is corrected with
-  a new payment in the other direction.
+  a new payment in the other direction. `updated_at` keeps the moment of the last edit,
+  `responded_at` the answer; `payer_id` is also who recorded the payment (NFR-10).
 - **My money** (`/payments/`, Q-12): payments to confirm, open balances in all trips
   converted to the user's preferred currency with their total, and my payments that still
   wait. After 3 days the payer can send a **reminder** (FR-25, at most one a day per trip).

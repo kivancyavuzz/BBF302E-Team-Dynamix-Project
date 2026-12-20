@@ -219,7 +219,8 @@ RETURNING payment_id, receiver_id, amount, currency_code, exchange_rate,
 # FR-24  UPDATE (edit): the payer or an organizer of the trip, only while the
 # payment is pending, only in an active trip. A confirmed payment is never
 # changed; a mistake is corrected with a new payment in the other direction.
-# The exchange rate is recalculated for the (new) currency.
+# The exchange rate is recalculated for the (new) currency; updated_at keeps the
+# moment of the last edit (NFR-10), the answer has its own responded_at.
 PAYMENT_UPDATE = f"""
 UPDATE payments p
 SET receiver_id   = %(receiver_id)s,
@@ -228,7 +229,8 @@ SET receiver_id   = %(receiver_id)s,
     exchange_rate = ROUND(pay_cur.rate_to_try / base_cur.rate_to_try, 6),
     payment_date  = %(payment_date)s,
     method        = %(method)s,
-    note          = %(note)s
+    note          = %(note)s,
+    updated_at    = CURRENT_TIMESTAMP
 FROM trips t
 JOIN currencies base_cur ON base_cur.currency_code = t.base_currency
 JOIN currencies pay_cur  ON pay_cur.currency_code  = %(currency_code)s
