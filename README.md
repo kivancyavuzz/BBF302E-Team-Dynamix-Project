@@ -38,6 +38,7 @@ sql/
   crud/               raw SQL CRUD demos, one file per member (rolled back at the end)
   queries/            complex queries planned in Milestone 2
   tests/              constraint validation tests (rolled back at the end)
+tests/                end-to-end tests that drive the Flask pages
 run.py                starts the Flask development server
 ```
 
@@ -142,9 +143,19 @@ so "today", "ongoing" and "next activity" follow the trip's own calendar. Moment
 the trips tables are `TIMESTAMPTZ`, and `sql/schema.sql` sets the database time zone
 to `Europe/Istanbul`, so times without a zone mean the same in psql and in Flask.
 
+The trip page links to the trip's other pages (daily plan, activities, reservations,
+expenses, spending reports, balances and payments) in one section menu.
+
 Constraint tests for the trips tables (all changes are rolled back):
 ```
 psql -U postgres -d team_dynamix -f sql/tests/02_burak_constraint_tests.sql
+```
+
+End-to-end test of the trips pages (72 checks: create, stops, invitations, roles,
+leaving, archive and delete, and the 403/404 answers to members and outsiders). It
+uses the seed data and the `.env` settings, and deletes the trip it creates:
+```
+python tests/trips_e2e.py
 ```
 
 ## Activities, daily plan and reservations (FR-11 - FR-15)
