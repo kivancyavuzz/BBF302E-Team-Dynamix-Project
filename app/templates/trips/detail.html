@@ -21,12 +21,12 @@
   <div class="d-flex flex-wrap gap-2">
     {% if active %}
       <a class="btn btn-outline-primary btn-sm" href="{{ url_for('trips.edit', trip_id=trip.trip_id) }}">Edit trip</a>
-      <form method="post" action="{{ url_for('trips.archive', trip_id=trip.trip_id) }}" onsubmit="return confirm('Archive this trip? It will become read-only.');">
+      <form method="post" action="{{ url_for('trips.archive', trip_id=trip.trip_id) }}" data-confirm="Archive this trip? It becomes read-only and its open invitations are cancelled.">
         <button class="btn btn-outline-secondary btn-sm" type="submit">Archive</button>
       </form>
     {% endif %}
     {% if not trip.has_money %}
-      <form method="post" action="{{ url_for('trips.delete', trip_id=trip.trip_id) }}" onsubmit="return confirm('Delete this trip with its stops, members and invitations? This cannot be undone.');">
+      <form method="post" action="{{ url_for('trips.delete', trip_id=trip.trip_id) }}" data-confirm="Delete this trip with its stops, members and invitations? This cannot be undone.">
         <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
       </form>
     {% else %}
@@ -102,7 +102,7 @@
               <button class="btn btn-link btn-sm px-1" type="submit" {% if loop.last %}disabled{% endif %} title="Move down">▼</button>
             </form>
             <a class="btn btn-link btn-sm px-1" href="{{ url_for('trips.edit_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}">Edit</a>
-            <form class="d-inline" method="post" action="{{ url_for('trips.delete_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}" onsubmit="return confirm('Remove {{ s.city }} from the route?');">
+            <form class="d-inline" method="post" action="{{ url_for('trips.delete_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}" data-confirm="Remove {{ s.city }} from the route?">
               <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Remove</button>
             </form>
           </td>
@@ -165,7 +165,7 @@
               {% endif %}
             </form>
             {% if m.user_id != session.user_id %}
-            <form class="d-inline" method="post" action="{{ url_for('trips.remove_member', trip_id=trip.trip_id, member_id=m.user_id) }}" onsubmit="return confirm('Remove {{ m.full_name }} from the trip?');">
+            <form class="d-inline" method="post" action="{{ url_for('trips.remove_member', trip_id=trip.trip_id, member_id=m.user_id) }}" data-confirm="Remove {{ m.full_name }} from the trip?">
               <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Remove</button>
             </form>
             {% endif %}
@@ -182,7 +182,7 @@
         {% if i_am_sole %}You are the only organizer: make another member an organizer before you leave (Q-09).
         {% else %}You can leave when your balance is 0.00.{% endif %}
       </span>
-      <form method="post" action="{{ url_for('trips.leave', trip_id=trip.trip_id) }}" onsubmit="return confirm('Leave this trip?');">
+      <form method="post" action="{{ url_for('trips.leave', trip_id=trip.trip_id) }}" data-confirm="Leave this trip?">
         <button class="btn btn-outline-danger btn-sm" type="submit" {% if i_am_sole %}disabled{% endif %}>Leave trip</button>
       </form>
     </div>
@@ -236,4 +236,14 @@
 {% endif %}
 
 <p class="text-muted small">Created by {{ trip.created_by_name }} on {{ trip.created_at.strftime('%d %b %Y') }}. Times are shown in Istanbul time.</p>
+
+{# Confirmation texts live in data-confirm (HTML-escaped) instead of inline
+   JavaScript, so a city or a name with quotes can never become script. #}
+<script>
+document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+  form.addEventListener('submit', function (event) {
+    if (!window.confirm(form.dataset.confirm)) { event.preventDefault(); }
+  });
+});
+</script>
 {% endblock %}
