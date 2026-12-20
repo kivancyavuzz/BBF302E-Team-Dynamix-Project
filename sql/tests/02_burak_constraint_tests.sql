@@ -67,6 +67,9 @@ SELECT r AS result FROM (VALUES
  (pg_temp.expect('CHECK time zone must be a valid IANA name (GMT+3 refused)',
    format('INSERT INTO trip_destinations (trip_id, city, country, timezone, arrival_date, departure_date, stop_order) VALUES (%s, %L, %L, %L, %L, %L, 2)',
           :t, 'Bursa', 'Türkiye', 'GMT+3', '2027-09-03', '2027-09-04'), '23514')),
+ (pg_temp.expect('CHECK time zone must not be an offset (Etc/GMT+3 refused)',
+   format('INSERT INTO trip_destinations (trip_id, city, country, timezone, arrival_date, departure_date, stop_order) VALUES (%s, %L, %L, %L, %L, %L, 2)',
+          :t, 'Bursa', 'Türkiye', 'Etc/GMT+3', '2027-09-03', '2027-09-04'), '23514')),
  (pg_temp.expect('CHECK time zone must exist (Mars/Olympus refused)',
    format('INSERT INTO trip_destinations (trip_id, city, country, timezone, arrival_date, departure_date, stop_order) VALUES (%s, %L, %L, %L, %L, %L, 2)',
           :t, 'Bursa', 'Türkiye', 'Mars/Olympus', '2027-09-03', '2027-09-04'), '23514')),
@@ -100,6 +103,18 @@ INSERT INTO trip_invitations (trip_id, invited_user_id, invited_by) VALUES (:t, 
 SELECT CASE WHEN COUNT(*) = 2 THEN 'PASS' ELSE 'FAIL' END
        || '  a declined user can be invited again (partial index)' AS result
 FROM trip_invitations WHERE trip_id = :t AND invited_user_id = 4;
+
+-- trip_timezone() follows the stops' dates, not their order on the route:
+-- Tokyo (4-5 Sep) is visited after Istanbul (1-3 Sep) but put first on the route.
+INSERT INTO trip_destinations (trip_id, city, country, timezone, arrival_date, departure_date, stop_order)
+VALUES (:t, 'Tokyo', 'Japan', 'Asia/Tokyo', DATE '2027-09-04', DATE '2027-09-05', 2);
+UPDATE trip_destinations SET stop_order = stop_order + 1000 WHERE trip_id = :t;
+UPDATE trip_destinations SET stop_order = CASE WHEN city = 'Tokyo' THEN 1 ELSE 2 END WHERE trip_id = :t;
+SELECT CASE WHEN trip_timezone(:t, DATE '2027-08-20') = 'Europe/Istanbul'   -- before the trip
+             AND trip_timezone(:t, DATE '2027-09-02') = 'Europe/Istanbul'   -- during the first stop
+             AND trip_timezone(:t, DATE '2027-09-20') = 'Asia/Tokyo'        -- after the trip
+            THEN 'PASS' ELSE 'FAIL' END
+       || '  trip_timezone() picks the stop by its dates, not by its place on the route' AS result;
 
 -- ON DELETE CASCADE: deleting the test trip removes its stops, members and invitations.
 DELETE FROM trips WHERE trip_id = :t;

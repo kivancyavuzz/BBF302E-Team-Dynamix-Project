@@ -20,12 +20,13 @@ BEGIN
 END $$;
 SET timezone TO 'Europe/Istanbul';
 
--- TRUE for a valid IANA time-zone name such as 'Europe/Istanbul'. Abbreviations
--- ('EST') and POSIX offsets ('UTC+3') are refused: they ignore daylight saving.
+-- TRUE for a valid IANA Region/City time-zone name such as 'Europe/Istanbul'.
+-- Abbreviations ('EST') and offsets ('UTC+3', 'Etc/GMT+3') are refused: they
+-- ignore daylight saving, and in 'Etc/GMT+3' the sign is even inverted (UTC-3).
 CREATE OR REPLACE FUNCTION is_valid_timezone(tz TEXT) RETURNS BOOLEAN
 LANGUAGE plpgsql STABLE AS $$
 BEGIN
-    IF tz IS NULL OR tz !~ '^[A-Za-z]+(/[A-Za-z0-9_+-]+)+$' THEN
+    IF tz IS NULL OR tz !~ '^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)(/[A-Za-z0-9_+-]+)+$' THEN
         RETURN FALSE;
     END IF;
     PERFORM now() AT TIME ZONE tz;      -- raises for an unknown zone
@@ -94,16 +95,23 @@ CREATE UNIQUE INDEX uq_one_pending_invitation
     ON trip_invitations (trip_id, invited_user_id)
     WHERE status = 'pending';
 
--- The time zone a trip is in on a given local day: the stop that covers the
--- day, else the first stop before the trip and the last stop after it.
--- A trip without stops uses the group's home zone, Europe/Istanbul.
+-- The time zone a trip is in on a given local day, chosen by the stops' dates
+-- (not their order on the route): the stop that covers the day (on a travel
+-- day the one just arrived at), else the stop left most recently, else, before
+-- the trip, the first stop. A trip without stops uses the group's home zone,
+-- Europe/Istanbul.
 CREATE OR REPLACE FUNCTION trip_timezone(p_trip_id INTEGER, p_day DATE)
 RETURNS TEXT LANGUAGE sql STABLE AS $$
     SELECT COALESCE(
         (SELECT d.timezone FROM trip_destinations d
          WHERE d.trip_id = p_trip_id
-         ORDER BY (p_day BETWEEN d.arrival_date AND d.departure_date) DESC,
-                  CASE WHEN p_day < d.arrival_date THEN d.stop_order ELSE -d.stop_order END
+         ORDER BY CASE WHEN p_day BETWEEN d.arrival_date AND d.departure_date
+                       THEN p_day - d.arrival_date                -- 0..n: latest arrival
+                       WHEN d.departure_date < p_day
+                       THEN 100000 + (p_day - d.departure_date)   -- stop already left
+                       ELSE 200000 + (d.arrival_date - p_day)     -- stop still ahead
+                  END,
+                  d.stop_order DESC
          LIMIT 1),
         'Europe/Istanbul')
 $$;
