@@ -52,8 +52,10 @@ FROM trips t
 JOIN users u ON u.user_id = t.created_by
 WHERE t.trip_id = :new_trip_id;
 
--- UPDATE (FR-07): only an organizer of the trip may edit it, and archived
--- trips are read-only - both rules are part of the WHERE clause.
+-- UPDATE (FR-07): only an organizer of the trip may edit it, archived trips
+-- are read-only, nothing of the trip (stops, activities, reservations,
+-- expenses) may fall outside the new dates, and the base currency stays fixed
+-- once money is recorded - all rules are part of the WHERE clause, as in Flask.
 UPDATE trips t
 SET end_date = DATE '2027-05-24', description = 'Balloons, valleys, cave hotels and a Turkish bath'
 WHERE t.trip_id = :new_trip_id
@@ -61,6 +63,18 @@ WHERE t.trip_id = :new_trip_id
   AND EXISTS (SELECT 1 FROM trip_members m
               WHERE m.trip_id = t.trip_id AND m.user_id = :organizer_id
                 AND m.member_role = 'organizer')
+  AND NOT EXISTS (SELECT 1 FROM trip_destinations d
+                  WHERE d.trip_id = t.trip_id
+                    AND (d.arrival_date < t.start_date OR d.departure_date > DATE '2027-05-24'))
+  AND NOT EXISTS (SELECT 1 FROM activities a
+                  WHERE a.trip_id = t.trip_id
+                    AND a.activity_date NOT BETWEEN t.start_date AND DATE '2027-05-24')
+  AND NOT EXISTS (SELECT 1 FROM reservations r
+                  WHERE r.trip_id = t.trip_id
+                    AND r.start_datetime::date NOT BETWEEN t.start_date AND DATE '2027-05-24')
+  AND NOT EXISTS (SELECT 1 FROM expenses e
+                  WHERE e.trip_id = t.trip_id
+                    AND e.expense_date NOT BETWEEN t.start_date AND DATE '2027-05-24')
 RETURNING trip_id, start_date, end_date, description;
 
 -- UPDATE with a CHECK: an end date before the start date is rejected by
@@ -224,7 +238,8 @@ WHERE m.trip_id = :new_trip_id AND m.user_id = :organizer_id
 RETURNING user_id, member_role;
 
 -- DELETE (leave the trip, FR-10): allowed only when the member is not the sole
--- organizer and has a zero balance (paid - owed + sent - received = 0).
+-- organizer, has a zero balance (paid - owed + sent - received, rounded to the
+-- cent: |balance| < 0.01) and no payment that still waits for an answer.
 -- The member's activity participations are removed in the same transaction.
 DELETE FROM activity_participants p
 USING activities a
@@ -236,17 +251,20 @@ WHERE m.trip_id = :new_trip_id AND m.user_id = :organizer_id
            AND NOT EXISTS (SELECT 1 FROM trip_members o
                            WHERE o.trip_id = m.trip_id AND o.user_id <> m.user_id
                              AND o.member_role = 'organizer'))
-  AND COALESCE((SELECT SUM(e.amount * e.exchange_rate) FROM expenses e
-                WHERE e.trip_id = m.trip_id AND e.paid_by = m.user_id), 0)
-    - COALESCE((SELECT SUM(s.share_amount * e.exchange_rate) FROM expense_shares s
-                JOIN expenses e ON e.expense_id = s.expense_id
-                WHERE e.trip_id = m.trip_id AND s.user_id = m.user_id), 0)
-    + COALESCE((SELECT SUM(p.amount * p.exchange_rate) FROM payments p
-                WHERE p.trip_id = m.trip_id AND p.payer_id = m.user_id
-                  AND p.status = 'confirmed'), 0)
-    - COALESCE((SELECT SUM(p.amount * p.exchange_rate) FROM payments p
-                WHERE p.trip_id = m.trip_id AND p.receiver_id = m.user_id
-                  AND p.status = 'confirmed'), 0) = 0
+  AND ABS(COALESCE((SELECT SUM(e.amount * e.exchange_rate) FROM expenses e
+                    WHERE e.trip_id = m.trip_id AND e.paid_by = m.user_id), 0)
+        - COALESCE((SELECT SUM(s.share_amount * e.exchange_rate) FROM expense_shares s
+                    JOIN expenses e ON e.expense_id = s.expense_id
+                    WHERE e.trip_id = m.trip_id AND s.user_id = m.user_id), 0)
+        + COALESCE((SELECT SUM(p.amount * p.exchange_rate) FROM payments p
+                    WHERE p.trip_id = m.trip_id AND p.payer_id = m.user_id
+                      AND p.status = 'confirmed'), 0)
+        - COALESCE((SELECT SUM(p.amount * p.exchange_rate) FROM payments p
+                    WHERE p.trip_id = m.trip_id AND p.receiver_id = m.user_id
+                      AND p.status = 'confirmed'), 0)) < 0.01
+  AND NOT EXISTS (SELECT 1 FROM payments p
+                  WHERE p.trip_id = m.trip_id AND p.status = 'pending'
+                    AND m.user_id IN (p.payer_id, p.receiver_id))
 RETURNING trip_id, user_id;
 
 -- =====================================================================
@@ -255,11 +273,17 @@ RETURNING trip_id, user_id;
 
 -- UPDATE (archive): a past trip of the sample data is archived. The CHECK
 -- (status = 'active' OR archived_at IS NOT NULL) requires the archive time.
+-- An archived trip is read-only, so its open invitations are cancelled with it.
+SELECT MIN(trip_id) AS archive_trip_id FROM trips
+WHERE status = 'active' AND end_date < CURRENT_DATE \gset
 UPDATE trips
 SET status = 'archived', archived_at = CURRENT_TIMESTAMP
-WHERE trip_id = (SELECT MIN(trip_id) FROM trips
-                 WHERE status = 'active' AND end_date < CURRENT_DATE)
+WHERE trip_id = :archive_trip_id AND status = 'active'
 RETURNING trip_id, name, status, archived_at;
+UPDATE trip_invitations
+SET status = 'cancelled', responded_at = CURRENT_TIMESTAMP
+WHERE trip_id = :archive_trip_id AND status = 'pending'
+RETURNING invitation_id, status;
 
 -- DELETE: the new trip has no expenses or payments, so it can be deleted;
 -- ON DELETE CASCADE removes its stops, members and invitations, and its

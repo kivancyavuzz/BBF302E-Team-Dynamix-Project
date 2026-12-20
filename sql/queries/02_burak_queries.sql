@@ -4,7 +4,7 @@
 -- plus the invitation overview of a trip (FR-09).
 --
 -- Run: psql -U postgres -d team_dynamix -f sql/queries/02_burak_queries.sql
--- In Flask, :user_id / :'city' / :trip_id become psycopg2 %s placeholders.
+-- In Flask (app/trips/sql.py) the parameters are psycopg2 %(name)s placeholders.
 
 \set ON_ERROR_STOP on
 \pset footer off
@@ -20,62 +20,65 @@ ORDER BY COUNT(*) DESC, trip_id LIMIT 1 \gset
 -- JOIN with the user's memberships; CASE derives the phase from the dates
 -- (it is not stored); correlated subqueries count the members, add up the
 -- expenses in the trip's base currency, build the route and find the next
--- activity; an optional EXISTS filter keeps trips that visit a given city.
+-- activity. Filters of FR-07: a destination city (EXISTS, part of the name,
+-- any case), the phase, and a date range that the trip overlaps.
 -- "Today" and "now" are the trip's local clock (trip_local_now), so a trip
 -- in Tokyo starts and ends on the Tokyo calendar, not on the server's.
+-- This is app/trips/sql.py TRIP_LIST as a prepared statement:
+--   $1 user_id, $2 city ('' = any), $3 phase ('' = any), $4 from, $5 to (NULL = open)
+-- (Flask also escapes % and _ in the city, so they match literally.)
 -- ---------------------------------------------------------------------
-\echo '\nQ-08 Trips of the user (all)'
-\set city ''
-SELECT t.trip_id,
-       t.name,
-       t.start_date,
-       t.end_date,
-       m.member_role AS my_role,
-       CASE WHEN t.status = 'archived'           THEN 'archived'
-            WHEN t.start_date > lt.today          THEN 'upcoming'
-            WHEN t.end_date   < lt.today          THEN 'past'
-            ELSE 'ongoing' END                    AS phase,
-       (SELECT COUNT(*) FROM trip_members m2
-        WHERE m2.trip_id = t.trip_id)            AS members,
-       (SELECT string_agg(d.city, ' → ' ORDER BY d.stop_order)
-        FROM trip_destinations d
-        WHERE d.trip_id = t.trip_id)             AS route,
-       lt.tz                                     AS local_time_zone,
-       t.base_currency,
-       COALESCE((SELECT ROUND(SUM(e.amount * e.exchange_rate), 2)
-                 FROM expenses e
-                 WHERE e.trip_id = t.trip_id), 0) AS total_spent,
-       (SELECT a.title || ' (' || a.activity_date || COALESCE(' ' || to_char(a.start_time, 'HH24:MI'), '') || ')'
-        FROM activities a
-        WHERE a.trip_id = t.trip_id
-          AND (a.activity_date > lt.today
-               OR (a.activity_date = lt.today
-                   AND COALESCE(a.start_time, '23:59') >= lt.now_local::time))
-        ORDER BY a.activity_date, a.start_time NULLS LAST
-        LIMIT 1)                                  AS next_activity
-FROM trips t
-JOIN trip_members m ON m.trip_id = t.trip_id AND m.user_id = :user_id
-CROSS JOIN LATERAL (SELECT trip_local_now(t.trip_id)            AS now_local,
-                           trip_local_now(t.trip_id)::date      AS today,
-                           trip_timezone(t.trip_id, CURRENT_DATE) AS tz) lt
-WHERE (:'city' = ''
-       OR EXISTS (SELECT 1 FROM trip_destinations d
-                  WHERE d.trip_id = t.trip_id AND d.city ILIKE :'city'))
-ORDER BY CASE WHEN t.status = 'archived' THEN 1 ELSE 0 END,   -- archived trips last
-         ABS(t.start_date - lt.today);                         -- then the nearest first
+PREPARE q08(INTEGER, TEXT, TEXT, DATE, DATE) AS
+SELECT trip_id, name, start_date, end_date, my_role, phase, members, route,
+       time_zone, base_currency, total_spent, next_activity
+FROM (
+    SELECT t.trip_id, t.name, t.start_date, t.end_date, t.status, t.base_currency,
+           m.member_role AS my_role,
+           CASE WHEN t.status = 'archived'  THEN 'archived'
+                WHEN t.start_date > lt.today THEN 'upcoming'
+                WHEN t.end_date   < lt.today THEN 'past'
+                ELSE 'ongoing' END                                           AS phase,
+           (SELECT COUNT(*) FROM trip_members m2 WHERE m2.trip_id = t.trip_id) AS members,
+           (SELECT string_agg(d.city, ' → ' ORDER BY d.stop_order)
+            FROM trip_destinations d WHERE d.trip_id = t.trip_id)            AS route,
+           lt.tz                                                             AS time_zone,
+           COALESCE((SELECT ROUND(SUM(e.amount * e.exchange_rate), 2)
+                     FROM expenses e WHERE e.trip_id = t.trip_id), 0)        AS total_spent,
+           (SELECT a.title || ' · ' || to_char(a.activity_date, 'DD Mon')
+                   || COALESCE(' ' || to_char(a.start_time, 'HH24:MI'), '')
+            FROM activities a
+            WHERE a.trip_id = t.trip_id
+              AND (a.activity_date > lt.today
+                   OR (a.activity_date = lt.today
+                       AND COALESCE(a.start_time, '23:59') >= lt.now_local::time))
+            ORDER BY a.activity_date, a.start_time NULLS LAST
+            LIMIT 1)                                                         AS next_activity,
+           ABS(t.start_date - lt.today)                                      AS distance
+    FROM trips t
+    JOIN trip_members m ON m.trip_id = t.trip_id AND m.user_id = $1
+    CROSS JOIN LATERAL (SELECT trip_local_now(t.trip_id)              AS now_local,
+                               trip_local_now(t.trip_id)::date        AS today,
+                               trip_timezone(t.trip_id, CURRENT_DATE) AS tz) lt
+    WHERE ($2 = ''
+           OR EXISTS (SELECT 1 FROM trip_destinations d
+                      WHERE d.trip_id = t.trip_id AND d.city ILIKE '%' || $2 || '%'))
+      AND ($4 IS NULL OR t.end_date   >= $4)
+      AND ($5 IS NULL OR t.start_date <= $5)
+) q
+WHERE $3 = '' OR q.phase = $3
+ORDER BY q.phase = 'archived', q.distance, q.trip_id;   -- archived last, then the nearest
 
--- The same query with the destination filter: only trips that visit Paris.
-\echo '\nQ-08 Trips of the user that visit Paris'
-\set city 'Paris'
-SELECT t.trip_id, t.name, t.start_date, t.end_date,
-       (SELECT string_agg(d.city, ' → ' ORDER BY d.stop_order)
-        FROM trip_destinations d WHERE d.trip_id = t.trip_id) AS route
-FROM trips t
-JOIN trip_members m ON m.trip_id = t.trip_id AND m.user_id = :user_id
-WHERE (:'city' = ''
-       OR EXISTS (SELECT 1 FROM trip_destinations d
-                  WHERE d.trip_id = t.trip_id AND d.city ILIKE :'city'))
-ORDER BY t.start_date;
+\echo '\nQ-08 Trips of the user (no filter)'
+EXECUTE q08(:user_id, '', '', NULL, NULL);
+
+\echo '\nQ-08 Trips that visit a city containing "par" (Paris)'
+EXECUTE q08(:user_id, 'par', '', NULL, NULL);
+
+\echo '\nQ-08 Past trips that overlap November 2026'
+EXECUTE q08(:user_id, '', 'past', DATE '2026-11-01', DATE '2026-11-30');
+
+\echo '\nQ-08 Upcoming trips'
+EXECUTE q08(:user_id, '', 'upcoming', NULL, NULL);
 
 -- ---------------------------------------------------------------------
 -- Q-09  Sole organizers of trips (FR-03, FR-10)
