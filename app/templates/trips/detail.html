@@ -78,7 +78,7 @@
   <div class="card">
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
-      <thead class="table-light"><tr>
+      <thead class="table-light"><tr class="text-nowrap">
         <th class="ps-3">#</th><th>City</th><th>Dates</th><th class="text-end">Nights</th>
         <th>Time zone</th><th>Local time now</th>{% if organizer and active %}<th class="text-end pe-3">Change</th>{% endif %}
       </tr></thead>
@@ -148,7 +148,7 @@
   <div class="card">
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
-      <thead class="table-light"><tr>
+      <thead class="table-light"><tr class="text-nowrap">
         <th class="ps-3">Name</th><th>Role</th><th>Joined</th><th class="text-end">Balance ({{ trip.base_currency }})</th>
         {% if organizer and active %}<th class="text-end pe-3">Change</th>{% endif %}
       </tr></thead>
@@ -221,7 +221,7 @@
     {% endif %}
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
-      <thead class="table-light"><tr><th class="ps-3">Invitee</th><th>Status</th><th>Sent by</th><th>Sent</th><th>Answered</th><th class="pe-3"></th></tr></thead>
+      <thead class="table-light"><tr class="text-nowrap"><th class="ps-3">Invitee</th><th>Status</th><th>Sent by</th><th>Sent</th><th>Answered</th><th class="pe-3"></th></tr></thead>
       <tbody>
       {% for i in invitations %}
         {% set colors = {'pending': 'warning', 'accepted': 'success', 'declined': 'danger', 'cancelled': 'secondary'} %}
@@ -255,6 +255,16 @@
 {# Confirmation texts live in data-confirm (HTML-escaped) instead of inline
    JavaScript, so a city or a name with quotes can never become script. #}
 <script>
+// After a change the page opens at the changed section (#route, #members,
+// #invitations); its message is moved there, so it is not hidden at the top.
+(function () {
+  var section = location.hash && document.getElementById(location.hash.slice(1));
+  var heading = section && section.querySelector('h2');
+  if (!heading) { return; }
+  Array.prototype.slice.call(document.querySelectorAll('main > .alert')).reverse()
+    .forEach(function (alert) { heading.after(alert); });
+  section.scrollIntoView();
+})();
 document.querySelectorAll('form[data-confirm]').forEach(function (form) {
   form.addEventListener('submit', function (event) {
     if (!window.confirm(form.dataset.confirm)) { event.preventDefault(); }
