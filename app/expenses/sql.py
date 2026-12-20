@@ -22,6 +22,17 @@ LEFT JOIN trip_members m ON m.trip_id = t.trip_id AND m.user_id = %(user_id)s
 WHERE t.trip_id = %(trip_id)s
 """
 
+# Lock the trip in share mode while recording, editing or deleting an expense
+# so a member leaving or being removed, or the trip being edited or archived
+# (all of which take FOR UPDATE on trips), cannot race with an expense change,
+# while concurrent expenses on the same trip do not block each other.
+LOCK_TRIP = """
+SELECT trip_id, status, start_date, end_date
+FROM trips
+WHERE trip_id = %(trip_id)s
+FOR SHARE
+"""
+
 # Members of the trip for the payer / participant lists. A deactivated member
 # is offered only if they are already part of the expense being edited.
 MEMBERS = """
@@ -166,6 +177,7 @@ JOIN currencies base          ON base.currency_code = t.base_currency
 JOIN currencies cur           ON cur.currency_code  = %(currency_code)s
 JOIN expense_categories cat   ON cat.category_id    = %(category_id)s AND cat.is_active
 WHERE t.trip_id = %(trip_id)s AND t.status = 'active'
+  AND %(expense_date)s::DATE BETWEEN t.start_date AND t.end_date
   AND EXISTS (SELECT 1 FROM trip_members m
               WHERE m.trip_id = t.trip_id AND m.user_id = %(user_id)s)
   AND EXISTS (SELECT 1 FROM trip_members m JOIN users u ON u.user_id = m.user_id
@@ -248,6 +260,7 @@ JOIN currencies base ON base.currency_code = t.base_currency
 JOIN currencies cur  ON cur.currency_code  = %(currency_code)s
 WHERE e.expense_id = %(expense_id)s
   AND t.trip_id = e.trip_id
+  AND %(expense_date)s::DATE BETWEEN t.start_date AND t.end_date
   AND EXISTS (SELECT 1 FROM trip_members m JOIN users u ON u.user_id = m.user_id
               WHERE m.trip_id = e.trip_id AND m.user_id = %(paid_by)s
                 AND (u.is_active OR u.user_id = e.paid_by))

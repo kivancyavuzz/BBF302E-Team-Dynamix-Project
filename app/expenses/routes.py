@@ -26,6 +26,8 @@ SPLIT_METHODS = {"equal": "Equally", "exact": "Exact amounts", "percentage": "Pe
 MAX_AMOUNT = Decimal("9999999999.99")      # NUMERIC(12,2)
 CENT = Decimal("0.01")
 PAGE_SIZE = 25  # NFR-06: 25 rows per page
+PG_INT_MAX = 2_147_483_647                 # PostgreSQL 32-bit INTEGER
+MAX_PAGE = 1_000_000                       # safe upper bound for OFFSET
 
 
 class SplitError(Exception):
@@ -36,6 +38,12 @@ def _uid():
     return session["user_id"]
 
 
+def _text(source, key):
+    """A form or query value as text. NUL characters cannot be stored in
+    PostgreSQL text, so they are dropped instead of failing the request."""
+    return source.get(key, "").replace("\x00", "").strip()
+
+
 def _date(value):
     try:
         return date.fromisoformat(value) if value else None
@@ -44,24 +52,46 @@ def _date(value):
 
 
 def _int(value):
+    """A positive 32-bit PostgreSQL INTEGER, or None."""
     try:
-        return int(value) if value not in (None, "") else None
+        n = int(value) if value not in (None, "") else None
     except ValueError:
         return None
+    if n is None or n < 1 or n > PG_INT_MAX:
+        return None
+    return n
+
+
+def _page():
+    """Page number from ?page=, clamped so OFFSET never overflows."""
+    page = _int(request.args.get("page"))
+    return min(page, MAX_PAGE) if page else 1
 
 
 def _decimal(text):
     """A number typed by the user (comma or dot), or None."""
     try:
-        value = Decimal(text.strip().replace(",", "."))
+        value = Decimal(text.replace("\x00", "").strip().replace(",", "."))
     except (InvalidOperation, AttributeError):
         return None
     return value if value.is_finite() else None
 
 
+def _two_decimals(value):
+    """True if value is in [0, MAX_AMOUNT] and has at most two decimals."""
+    if value < 0 or value > MAX_AMOUNT:
+        return False
+    try:
+        return value == value.quantize(CENT)
+    except InvalidOperation:
+        return False
+
+
 def load_trip(trip_id):
     """The trip with the user's role; 404 if it does not exist or the user is
     not a member (the same rule as the trips module)."""
+    if trip_id < 1 or trip_id > PG_INT_MAX:
+        abort(404)
     trip = query(sql.TRIP, {"trip_id": trip_id, "user_id": _uid()}, one=True)
     if trip is None or trip["my_role"] is None:
         abort(404)
@@ -70,6 +100,8 @@ def load_trip(trip_id):
 
 def load_expense(expense_id):
     """An expense of a trip the user is a member of, else 404."""
+    if expense_id < 1 or expense_id > PG_INT_MAX:
+        abort(404)
     expense = query(sql.EXPENSE_ONE, {"expense_id": expense_id, "user_id": _uid()}, one=True)
     if expense is None:
         abort(404)
@@ -100,9 +132,13 @@ def compute_shares(amount, method, participants, values):
         v = _decimal(values.get(uid, ""))
         if v is None or v < 0:
             raise ValueError("Enter a number of 0 or more for every participant.")
-        if v != v.quantize(CENT):
+        if method == "percentage" and v > 100:
+            raise ValueError("Percentages must be between 0 and 100.")
+        if v > MAX_AMOUNT:
+            raise ValueError("Each share amount is too large.")
+        if not _two_decimals(v):
             raise ValueError("Use at most two decimals.")
-        parsed[uid] = v
+        parsed[uid] = v.quantize(CENT)
 
     if method == "exact":
         total = sum(parsed.values())
@@ -125,11 +161,11 @@ def compute_shares(amount, method, participants, values):
 def _read_form(trip, members, categories, currencies, activities):
     keys = ("description", "amount", "currency_code", "expense_date", "category_id",
             "paid_by", "split_method", "activity_id")
-    form = {k: request.form.get(k, "").strip() for k in keys}
+    form = {k: _text(request.form, k) for k in keys}
     member_ids = [m["user_id"] for m in members]
     picked = {_int(v) for v in request.form.getlist("participants")}
     form["participants"] = [uid for uid in member_ids if uid in picked]
-    form["values"] = {uid: request.form.get(f"value_{uid}", "").strip() for uid in member_ids}
+    form["values"] = {uid: _text(request.form, f"value_{uid}") for uid in member_ids}
     errors = {}
 
     if not form["description"]:
@@ -144,8 +180,10 @@ def _read_form(trip, members, categories, currencies, activities):
         errors["amount"] = "The amount must be greater than 0."
     elif amount > MAX_AMOUNT:
         errors["amount"] = "The amount is too large."
-    elif amount != amount.quantize(CENT):
+    elif not _two_decimals(amount):
         errors["amount"] = "Use at most two decimals."
+    else:
+        amount = amount.quantize(CENT)
 
     if form["currency_code"] not in {c["currency_code"] for c in currencies}:
         errors["currency_code"] = "Choose a currency."
@@ -238,7 +276,7 @@ def trip_list(trip_id):
         "from": _date(request.args.get("from")),
         "to": _date(request.args.get("to")),
     }
-    page = max(request.args.get("page", 1, type=int), 1)
+    page = _page()
     rows = query(sql.EXPENSE_LIST, {
         "trip_id": trip_id, "user_id": _uid(),
         "category_id": filters["category"], "payer_id": filters["payer"],
@@ -286,9 +324,16 @@ def create(trip_id):
         form, errors, values, shares = _read_form(trip, **lists)
         if not errors:
             try:
-                # FR-16, FR-17, NFR-04: expense, shares, sum check and the
-                # notifications of the participants in one transaction.
+                # FR-16, FR-17, NFR-04: lock the trip (FOR SHARE) so a concurrent
+                # leave/remove/archive waits, then write expense, shares, sum
+                # check and participant notifications in one transaction.
                 with transaction() as cur:
+                    cur.execute(sql.LOCK_TRIP, {"trip_id": trip_id})
+                    locked_trip = cur.fetchone()
+                    if locked_trip is None or locked_trip["status"] != "active":
+                        raise SplitError("The trip is no longer active. Nothing was saved.")
+                    if not locked_trip["start_date"] <= values["expense_date"] <= locked_trip["end_date"]:
+                        raise SplitError("The trip dates changed; pick a date within the trip.")
                     cur.execute(sql.EXPENSE_INSERT, dict(values, trip_id=trip_id))
                     row = cur.fetchone()
                     if row is None:
@@ -347,6 +392,15 @@ def edit(expense_id):
         if not errors:
             try:
                 with transaction() as cur:
+                    # Lock the trip (FOR SHARE) before locking the expense row so
+                    # concurrent member removal/leave/archive (FOR UPDATE) waits
+                    # and lock order stays trips -> expenses.
+                    cur.execute(sql.LOCK_TRIP, {"trip_id": expense["trip_id"]})
+                    locked_trip = cur.fetchone()
+                    if locked_trip is None or locked_trip["status"] != "active":
+                        raise SplitError("The trip is no longer active. Nothing was saved.")
+                    if not locked_trip["start_date"] <= values["expense_date"] <= locked_trip["end_date"]:
+                        raise SplitError("The trip dates changed; pick a date within the trip.")
                     cur.execute(sql.LOCK_FOR_CHANGE, {"expense_id": expense_id,
                                                       "user_id": _uid()})
                     locked = cur.fetchone()
@@ -355,7 +409,7 @@ def edit(expense_id):
                                          "the meantime. Nothing was saved.")
                     cur.execute(sql.EXPENSE_UPDATE, dict(values, expense_id=expense_id))
                     if cur.fetchone() is None:
-                        raise SplitError("The payer is no longer an active member. "
+                        raise SplitError("The payer or linked activity is no longer valid. "
                                          "Nothing was saved.")
                     # The old split is replaced by the new one and checked again.
                     cur.execute(sql.SHARES_DELETE, {"expense_id": expense_id})
@@ -413,6 +467,7 @@ def delete(expense_id):
     if not expense["can_change"]:
         abort(403)
     with transaction() as cur:
+        cur.execute(sql.LOCK_TRIP, {"trip_id": expense["trip_id"]})
         cur.execute(sql.EXPENSE_DELETE, {"expense_id": expense_id, "user_id": _uid()})
         row = cur.fetchone()
     if row:
