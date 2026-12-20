@@ -146,13 +146,21 @@ to `Europe/Istanbul`, so times without a zone mean the same in psql and in Flask
 The trip page links to the trip's other pages (daily plan, activities, reservations,
 expenses, spending reports, balances and payments) in one section menu.
 
+Rules the trips pages enforce (in the SQL of each change, inside one transaction):
+new trip dates may not leave stops, activities, reservations or expenses outside the
+trip; the base currency is fixed once expenses or payments exist; archiving cancels
+the open invitations and makes the trip read-only; a member leaves (or is removed)
+only with a zero balance and no payment waiting for an answer; the last organizer
+cannot leave or step down (Q-09).
+
 Constraint tests for the trips tables (all changes are rolled back):
 ```
 psql -U postgres -d team_dynamix -f sql/tests/02_burak_constraint_tests.sql
 ```
 
-End-to-end test of the trips pages (72 checks: create, stops, invitations, roles,
-leaving, archive and delete, and the 403/404 answers to members and outsiders). It
+End-to-end test of the trips pages (85 checks: create, stops, invitations, roles,
+leaving, archive and delete, the 403/404 answers to members and outsiders, odd input,
+concurrent stop adds and text that tries to inject script). It
 uses the seed data and the `.env` settings, and deletes the trip it creates:
 ```
 python tests/trips_e2e.py

@@ -13,6 +13,7 @@ database is left as it was. Exit code 0 means every check passed.
 import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import psycopg2
 
@@ -30,6 +31,7 @@ DEMO = ("demo@teamdynamix.test", "Demo123!")
 SEED_PASSWORD = "Password123!"
 MONEY_TRIP = 19          # seed trip with expenses; the demo user's balance is not zero
 OTHER_TRIP = 1           # seed trip the demo user is not a member of
+PLAN_TRIP = 27           # seed trip the demo user organizes, with activities and no money
 
 
 def db(sql, params=()):
@@ -107,6 +109,13 @@ def run():
     r = demo.post("/trips/new", {"name": "N" * 101, "start_date": "2027-05-01",
                                  "end_date": "2027-05-03", "base_currency": "EUR"})
     check(r.status_code == 400 and "100 characters" in text(r), "a name over 100 characters is refused")
+    r = demo.post("/trips/new", {"name": "E2E", "start_date": "2027-05-01", "end_date": "2027-05-03",
+                                 "base_currency": "TRYX"})
+    check(r.status_code == 400, "a currency code that is too long is refused, not a server error")
+    r = demo.post("/trips/new", {"name": "E2E\x00", "start_date": "2027-05-01", "end_date": "x",
+                                 "base_currency": "EUR"})
+    check(r.status_code == 400, "a NUL character in a field is no server error")
+    check(demo.get("/trips/?city=a%00b").status_code == 200, "a NUL character in the filter is no server error")
     r = demo.post("/trips/new", {"name": "E2E Rome Trip", "description": "end-to-end test",
                                  "start_date": "2027-05-01", "end_date": "2027-05-08",
                                  "base_currency": "EUR"})
@@ -135,6 +144,16 @@ def trip_steps(demo, demo_id, tid):
     check(r.status_code == 400 and "inside the trip" in text(r), "a stop outside the trip's dates is refused")
     r = add_stop("Back", "Europe/Rome", "2027-05-05", "2027-05-03")
     check(r.status_code == 400 and "before arrival" in text(r), "a departure before the arrival is refused")
+    r = add_stop("Bad", "Etc/GMT+3", "2027-05-02", "2027-05-03")
+    check(r.status_code == 400, "Etc/GMT+3 is refused (an offset with an inverted sign)")
+    r = add_stop("Bad", "Europe/" + "x" * 70, "2027-05-02", "2027-05-03")
+    check(r.status_code == 400, "a time zone over 64 characters is refused, not a server error")
+    r = add_stop("L'Aquila');alert(1);('", "Europe/Rome", "2027-05-08", "2027-05-08")
+    page = text(demo.get(f"/trips/{tid}"))
+    check(redirected(r) and "onsubmit" not in page and "data-confirm=\"Remove L&#39;Aquila&#39;);alert(1)" in page,
+          "a city with quotes is shown escaped and never runs as script")
+    quoted = db("SELECT destination_id FROM trip_destinations WHERE trip_id = %s AND city LIKE 'L''Aquila%%'", (tid,))
+    demo.post(f"/trips/{tid}/stops/{quoted}/delete")
     check(stops(tid) == "Rome1,Florence2,Venice3", "stops are numbered in the order they were added")
     venice = db("SELECT destination_id FROM trip_destinations WHERE trip_id = %s AND city = 'Venice'", (tid,))
     demo.post(f"/trips/{tid}/stops/{venice}/move", {"direction": "up"})
@@ -152,11 +171,38 @@ def trip_steps(demo, demo_id, tid):
     # -- FR-07: edit
     r = demo.post(f"/trips/{tid}/edit", {"name": "E2E Italy Trip", "start_date": "2027-05-05",
                                          "end_date": "2027-05-08", "base_currency": "EUR"})
-    check(r.status_code == 400 and "inside the trip" in text(r), "new dates that would cut off a stop are refused")
+    check(r.status_code == 400 and "1 stop would fall outside" in text(r),
+          "new dates that would cut off a stop are refused")
+    r = demo.post(f"/trips/{tid}/edit", {"name": "E2E Italy Trip", "start_date": "2027-05-01",
+                                         "end_date": "2027-05-08", "base_currency": "XXX"})
+    check(r.status_code == 400, "an unknown currency in the edit form is refused, not a server error")
+    plan_end = db("SELECT end_date FROM trips WHERE trip_id = %s", (PLAN_TRIP,))
+    plan_start = db("SELECT start_date FROM trips WHERE trip_id = %s", (PLAN_TRIP,))
+    r = demo.post(f"/trips/{PLAN_TRIP}/edit", {"name": "Istanbul Food Tour", "start_date": str(plan_start),
+                  "end_date": str(plan_start), "base_currency": "TRY"})
+    check(r.status_code == 400 and "activit" in text(r)
+          and db("SELECT end_date FROM trips WHERE trip_id = %s", (PLAN_TRIP,)) == plan_end,
+          "new dates that would leave activities outside the trip are refused")
+    money_currency = db("SELECT base_currency FROM trips WHERE trip_id = %s", (MONEY_TRIP,))
+    t19 = {k: str(db(f"SELECT {k} FROM trips WHERE trip_id = %s", (MONEY_TRIP,)))
+           for k in ("name", "start_date", "end_date")}
+    r = demo.post(f"/trips/{MONEY_TRIP}/edit", dict(t19, base_currency="JPY"))
+    check(r.status_code == 400 and db("SELECT base_currency FROM trips WHERE trip_id = %s",
+                                      (MONEY_TRIP,)) == money_currency,
+          "the base currency of a trip with expenses cannot change")
     r = demo.post(f"/trips/{tid}/edit", {"name": "E2E Italy Trip", "start_date": "2027-05-01",
                                          "end_date": "2027-05-09", "base_currency": "EUR"})
     check(redirected(r) and db("SELECT name FROM trips WHERE trip_id = %s", (tid,)) == "E2E Italy Trip",
           "the trip is edited")
+
+    sessions = [User(*DEMO) for _ in range(6)]
+    with ThreadPoolExecutor(len(sessions)) as pool:
+        codes = list(pool.map(lambda s: s.post(f"/trips/{tid}/stops", {
+            "city": "Parallel", "country": "Italy", "timezone": "Europe/Rome",
+            "arrival_date": "2027-05-09", "departure_date": "2027-05-09"}).status_code, sessions))
+    check(all(c in (302, 303) for c in codes) and stops(tid).count("Parallel") == 6,
+          f"six stops added at the same moment all succeed with distinct numbers ({codes})")
+    db("DELETE FROM trip_destinations WHERE trip_id = %s AND city = 'Parallel' RETURNING 1", (tid,))
 
     # -- FR-09: invitations
     def invite(email):
@@ -206,6 +252,8 @@ def trip_steps(demo, demo_id, tid):
         check(u4.post(path, data).status_code == 403, f"a member cannot POST {path.split(str(tid))[1]} (403)")
 
     # -- FR-10: roles, leaving, removing (Q-09)
+    r = demo.post(f"/trips/{tid}/members/6/role", {"role": "organizer"}, follow=True)
+    check("not a member" in text(r), "a role change for a non-member says so")
     r = demo.post(f"/trips/{tid}/members/{demo_id}/role", {"role": "member"}, follow=True)
     check("at least one organizer" in text(r) and role(tid, demo_id) == "organizer",
           "the only organizer cannot step down")
@@ -215,6 +263,13 @@ def trip_steps(demo, demo_id, tid):
     check(role(tid, 4) == "organizer", "a member is made organizer")
     demo.post(f"/trips/{tid}/members/4/role", {"role": "member"})
     check(role(tid, 4) == "member", "an organizer is made member again")
+    pay = db("INSERT INTO payments (trip_id, payer_id, receiver_id, amount, currency_code, exchange_rate, "
+             "payment_date, method) VALUES (%s, 4, %s, 10, 'EUR', 1, '2027-05-02', 'cash') "
+             "RETURNING payment_id", (tid, demo_id))
+    r = u4.post(f"/trips/{tid}/leave", follow=True)
+    check("waiting for confirmation" in text(r) and role(tid, 4) == "member",
+          "a member with an unanswered payment cannot leave")
+    db("DELETE FROM payments WHERE payment_id = %s RETURNING 1", (pay,))
     u4.post(f"/trips/{tid}/leave")
     check(role(tid, 4) is None, "a member with a zero balance leaves the trip")
     r = text(u4.get("/trips/invitations"))
@@ -237,8 +292,13 @@ def trip_steps(demo, demo_id, tid):
     r = demo.post(f"/trips/{MONEY_TRIP}/delete", follow=True)
     check("cannot be deleted" in text(r) and db("SELECT COUNT(*) FROM trips WHERE trip_id = %s", (MONEY_TRIP,)) == 1,
           "a trip with expenses cannot be deleted (ON DELETE RESTRICT)")
+    invite(emails[6])
+    open_inv = db("SELECT MAX(invitation_id) FROM trip_invitations WHERE trip_id = %s "
+                  "AND invited_user_id = 6", (tid,))
     demo.post(f"/trips/{tid}/archive")
     check(db("SELECT status FROM trips WHERE trip_id = %s", (tid,)) == "archived", "the trip is archived")
+    check(db("SELECT status FROM trip_invitations WHERE invitation_id = %s", (open_inv,)) == "cancelled",
+          "archiving cancels the open invitations")
     demo.post(f"/trips/{tid}/edit", {"name": "Changed", "start_date": "2027-05-01",
                                      "end_date": "2027-05-09", "base_currency": "EUR"})
     check(db("SELECT name FROM trips WHERE trip_id = %s", (tid,)) == "E2E Italy Trip",
