@@ -153,6 +153,7 @@
         {% if organizer and active %}<th class="text-end pe-3">Change</th>{% endif %}
       </tr></thead>
       <tbody>
+      {% set organizers = members|selectattr('member_role', 'equalto', 'organizer')|list|length %}
       {% for m in members %}
         <tr>
           <td class="ps-3">{{ m.full_name }}{% if m.user_id == session.user_id %} <span class="text-muted small">(you)</span>{% endif %}<div class="text-muted small">{{ m.email }}</div></td>
@@ -166,9 +167,12 @@
               {% if m.member_role == 'member' %}
                 <input type="hidden" name="role" value="organizer">
                 <button class="btn btn-link btn-sm px-1" type="submit">Make organizer</button>
-              {% else %}
+              {% elif organizers > 1 %}
                 <input type="hidden" name="role" value="member">
                 <button class="btn btn-link btn-sm px-1" type="submit">Make member</button>
+              {% else %}
+                <button class="btn btn-link btn-sm px-1" type="button" disabled
+                        title="A trip always needs at least one organizer (Q-09)">Make member</button>
               {% endif %}
             </form>
             {% if m.user_id != session.user_id %}

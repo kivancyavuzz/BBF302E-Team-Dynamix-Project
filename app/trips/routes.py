@@ -177,17 +177,22 @@ def edit(trip_id):
                 with transaction() as cur:
                     cur.execute(sql.LOCK_TRIP, values)   # no stop is added meanwhile
                     cur.execute(sql.OUTSIDE_NEW_DATES, values)
-                    outside = [f"{n} {kind if n != 1 else SINGULAR[kind]}"
-                               for kind, n in cur.fetchone().items() if n]
-                    if outside:
+                    counts = {kind: n for kind, n in cur.fetchone().items() if n}
+                    if counts:
+                        outside = [f"{n} {kind if n != 1 else SINGULAR[kind]}"
+                                   for kind, n in counts.items()]
+                        them = "it" if sum(counts.values()) == 1 else "them"
                         raise RuleError(f"{', '.join(outside)} would fall outside the new "
-                                        f"dates. Move or delete them first.")
+                                        f"dates. Move or delete {them} first.")
                     cur.execute(sql.TRIP_UPDATE, values)
                     if cur.rowcount == 0:
                         raise RuleError("The trip could not be changed. Reload the page "
                                         "and try again.")
             except RuleError as e:
-                errors["start_date"] = str(e)
+                # Shown under the date that was changed (the start date if both were).
+                end_only = (form["start_date"] == trip["start_date"].isoformat()
+                            and form["end_date"] != trip["end_date"].isoformat())
+                errors["end_date" if end_only else "start_date"] = str(e)
             except psycopg2.errors.CheckViolation:
                 errors["end_date"] = "The trip cannot end before it starts."
             else:
