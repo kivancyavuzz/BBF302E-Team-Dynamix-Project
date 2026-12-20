@@ -12,3 +12,4 @@
 \ir schema/03_furkan_activities_reservations.sql
 \ir schema/04_rabia_expenses.sql
 \ir schema/05_omer_payments_notifications.sql
+\ir schema/06_furkan_indexes.sql
