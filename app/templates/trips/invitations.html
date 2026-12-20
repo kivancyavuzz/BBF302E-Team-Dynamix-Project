@@ -19,6 +19,8 @@
       <form method="post" action="{{ url_for('trips.accept', invitation_id=i.invitation_id) }}">
         <button class="btn btn-success" type="submit">Accept</button>
       </form>
+      {% else %}
+      <span class="text-muted small align-self-center">The trip was archived, so it can no longer be joined.</span>
       {% endif %}
       <form method="post" action="{{ url_for('trips.decline', invitation_id=i.invitation_id) }}">
         <button class="btn btn-outline-secondary" type="submit">Decline</button>
@@ -32,19 +34,24 @@
 
 {% if answered %}
 <h2 class="h5 mt-4">Earlier invitations</h2>
-<table class="table table-sm bg-white align-middle">
-  <thead><tr><th>Trip</th><th>From</th><th>Status</th><th>Answered</th></tr></thead>
-  <tbody>
-  {% for i in answered %}
-    {% set colors = {'accepted': 'success', 'declined': 'danger', 'cancelled': 'secondary'} %}
-    <tr>
-      <td>{% if i.status == 'accepted' %}<a href="{{ url_for('trips.detail', trip_id=i.trip_id) }}">{{ i.trip_name }}</a>{% else %}{{ i.trip_name }}{% endif %}</td>
-      <td>{{ i.inviter }}</td>
-      <td><span class="badge text-bg-{{ colors[i.status] }} text-capitalize">{{ i.status }}</span></td>
-      <td>{{ i.responded_at.strftime('%d %b %Y') if i.responded_at else '–' }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
+{% set colors = {'accepted': 'success', 'declined': 'danger', 'cancelled': 'secondary'} %}
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead class="table-light"><tr><th class="ps-3">Trip</th><th>From</th><th>Status</th><th class="pe-3">Answered</th></tr></thead>
+    <tbody>
+    {% for i in answered %}
+      <tr>
+        {# Only a trip the user is still in can be opened; a trip they left answers 404. #}
+        <td class="ps-3">{% if i.is_member %}<a href="{{ url_for('trips.detail', trip_id=i.trip_id) }}">{{ i.trip_name }}</a>{% else %}{{ i.trip_name }}{% if i.status == 'accepted' %} <span class="text-muted small">(no longer a member)</span>{% endif %}{% endif %}</td>
+        <td>{{ i.inviter }}</td>
+        <td><span class="badge text-bg-{{ colors[i.status] }} text-capitalize">{{ i.status }}</span></td>
+        <td class="pe-3">{{ i.responded_at.strftime('%d %b %Y') if i.responded_at else '–' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
 {% endif %}
 {% endblock %}

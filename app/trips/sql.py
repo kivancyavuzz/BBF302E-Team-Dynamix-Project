@@ -155,7 +155,9 @@ SELECT i.invitation_id, i.status, i.sent_at, i.responded_at,
        inviter.full_name AS inviter,
        (SELECT string_agg(d.city, ' → ' ORDER BY d.stop_order)
         FROM trip_destinations d WHERE d.trip_id = t.trip_id)            AS route,
-       (SELECT COUNT(*) FROM trip_members m WHERE m.trip_id = t.trip_id) AS members
+       (SELECT COUNT(*) FROM trip_members m WHERE m.trip_id = t.trip_id) AS members,
+       EXISTS (SELECT 1 FROM trip_members m
+               WHERE m.trip_id = t.trip_id AND m.user_id = i.invited_user_id) AS is_member
 FROM trip_invitations i
 JOIN trips t       ON t.trip_id = i.trip_id
 JOIN users inviter ON inviter.user_id = i.invited_by
