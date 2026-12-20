@@ -308,6 +308,7 @@ def add_stop(trip_id):
     if not errors:
         try:
             with transaction() as cur:
+                cur.execute(sql.LOCK_TRIP, values)   # concurrent adds get distinct numbers
                 cur.execute(sql.STOP_INSERT, values)
                 if cur.rowcount == 0:
                     raise RuleError("The stop must lie inside the trip's dates.")
@@ -338,6 +339,7 @@ def edit_stop(trip_id, destination_id):
             values["destination_id"] = destination_id
             try:
                 with transaction() as cur:
+                    cur.execute(sql.LOCK_TRIP, values)
                     cur.execute(sql.STOP_UPDATE, values)
                     if cur.rowcount == 0:
                         raise RuleError("The stop must lie inside the trip's dates.")
