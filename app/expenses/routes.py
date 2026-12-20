@@ -25,7 +25,7 @@ bp = Blueprint("expenses", __name__)
 SPLIT_METHODS = {"equal": "Equally", "exact": "Exact amounts", "percentage": "Percentages"}
 MAX_AMOUNT = Decimal("9999999999.99")      # NUMERIC(12,2)
 CENT = Decimal("0.01")
-PAGE_SIZE = 20
+PAGE_SIZE = 25  # NFR-06: 25 rows per page
 
 
 class SplitError(Exception):

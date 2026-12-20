@@ -18,7 +18,7 @@ from . import sql
 
 bp = Blueprint("admin", __name__)
 
-PAGE_SIZE = 20
+PAGE_SIZE = 25  # NFR-06: 25 rows per page
 ROLES = ("user", "admin")
 CODE_RE = re.compile(r"^[A-Z]{3}$")
 

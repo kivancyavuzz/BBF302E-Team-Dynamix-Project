@@ -14,7 +14,7 @@ from . import TYPES, sql
 
 bp = Blueprint("notifications", __name__)
 
-PER_PAGE = 20
+PER_PAGE = 25  # NFR-06: 25 rows per page
 
 LABELS = {
     "invitation": "Invitation",
