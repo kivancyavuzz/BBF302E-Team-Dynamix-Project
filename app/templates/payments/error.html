@@ -6,7 +6,7 @@
     <div class="card card-body text-center py-5">
       {% if code == 403 %}
         <h1 class="h4">This is not your payment to change</h1>
-        <p class="text-muted mb-4">Only the payer can edit or withdraw a payment, and only the receiver can confirm or reject it.</p>
+        <p class="text-muted mb-4">Only the payer or an organizer of the trip can edit or withdraw a payment, and only the receiver can confirm or reject it.</p>
       {% else %}
         <h1 class="h4">Not found</h1>
         <p class="text-muted mb-4">The trip or payment does not exist, or you are not part of it.</p>
