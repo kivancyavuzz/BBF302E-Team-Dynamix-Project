@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "activities/_macros.html" import money, time_range, status_badge, answer_buttons, trip_tabs %}
+{% from "activities/_macros.html" import money, time_range, status_badge, answer_buttons, trip_tabs, pager %}
 {% block title %}Activities · {{ trip.name }}{% endblock %}
 {% block content %}
 {% set active = trip.status == 'active' %}
@@ -101,5 +101,6 @@
   </div>
 {% endfor %}
 
-{% if total %}<p class="small text-muted mt-3">{{ total }} activit{{ 'y' if total == 1 else 'ies' }}. Only the member who added an activity or an organizer can edit or delete it.</p>{% endif %}
+{{ pager('activities.trip_list', trip.trip_id, page, pages, args, 'Activity pages') }}
+{% if total %}<p class="small text-muted mt-3">{{ total }} activit{{ 'y' if total == 1 else 'ies' }}{% if pages > 1 %}, page {{ page }} of {{ pages }}{% endif %}. Only the member who added an activity or an organizer can edit or delete it.</p>{% endif %}
 {% endblock %}

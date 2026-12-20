@@ -67,7 +67,8 @@ SELECT a.activity_id, a.title, a.activity_date, a.start_time, a.end_time,
        COUNT(p.user_id) FILTER (WHERE p.status = 'maybe')     AS maybe,
        COUNT(p.user_id) FILTER (WHERE p.status = 'not_going') AS not_going,
        my.status AS my_status,
-       (SELECT COUNT(*) FROM reservations r WHERE r.activity_id = a.activity_id) AS reservations
+       (SELECT COUNT(*) FROM reservations r WHERE r.activity_id = a.activity_id) AS reservations,
+       COUNT(*) OVER () AS total_rows
 FROM activities a
 JOIN activity_types ty ON ty.activity_type_id = a.activity_type_id
 JOIN users u           ON u.user_id = a.created_by
@@ -78,7 +79,8 @@ WHERE a.trip_id = %(trip_id)s
   AND (%(type_id)s::INTEGER IS NULL OR a.activity_type_id = %(type_id)s::INTEGER)
   AND (%(day)s::DATE        IS NULL OR a.activity_date    = %(day)s::DATE)
 GROUP BY a.activity_id, u.full_name, ty.name, my.status
-ORDER BY a.activity_date, a.start_time NULLS FIRST, a.title
+ORDER BY a.activity_date, a.start_time NULLS FIRST, a.title, a.activity_id
+LIMIT %(limit)s OFFSET %(offset)s
 """
 
 # Q-06  Most popular activities: "going" from at least half of the members.
@@ -295,20 +297,41 @@ ORDER BY a1.activity_date, a1.start_time
 # FR-14 / FR-15  Reservations of a trip, filtered by type and status, with
 # the activity they belong to and the expense they were turned into.
 # ---------------------------------------------------------------------------
-RESERVATION_LIST = """
+# The filters are shared by the list and its totals. "Upcoming" and "past"
+# are measured on the trip's local clock, like Q-07.
+_RESERVATION_FILTERS = """
+WHERE r.trip_id = %(trip_id)s
+  AND (%(rtype)s::TEXT  IS NULL OR r.reservation_type = %(rtype)s::TEXT)
+  AND (%(status)s::TEXT IS NULL OR r.status = %(status)s::TEXT)
+  AND (%(when)s::TEXT   IS NULL
+       OR (%(when)s::TEXT = 'upcoming' AND r.start_datetime >= trip_local_now(r.trip_id))
+       OR (%(when)s::TEXT = 'past'     AND r.start_datetime <  trip_local_now(r.trip_id)))
+"""
+
+RESERVATION_LIST = f"""
 SELECT r.reservation_id, r.reservation_type, r.provider, r.confirmation_code,
        r.start_datetime, r.end_datetime, r.address, r.cost, r.currency_code,
        r.status, r.created_by, u.full_name AS created_by_name,
        r.activity_id, a.title AS activity_title,
-       e.expense_id
+       e.expense_id,
+       COUNT(*) OVER () AS total_rows
 FROM reservations r
 JOIN users u            ON u.user_id = r.created_by
 LEFT JOIN activities a  ON a.activity_id = r.activity_id
 LEFT JOIN expenses e    ON e.reservation_id = r.reservation_id
-WHERE r.trip_id = %(trip_id)s
-  AND (%(rtype)s::TEXT  IS NULL OR r.reservation_type = %(rtype)s::TEXT)
-  AND (%(status)s::TEXT IS NULL OR r.status = %(status)s::TEXT)
+{_RESERVATION_FILTERS}
 ORDER BY r.start_datetime, r.reservation_id
+LIMIT %(limit)s OFFSET %(offset)s
+"""
+
+# Cost of the filtered reservations per currency, cancelled ones left out.
+RESERVATION_TOTALS = f"""
+SELECT r.currency_code, SUM(r.cost) AS total
+FROM reservations r
+{_RESERVATION_FILTERS}
+  AND r.status <> 'cancelled'
+GROUP BY r.currency_code
+ORDER BY r.currency_code
 """
 
 # Q-07  Upcoming, non-cancelled reservations not yet turned into an expense:

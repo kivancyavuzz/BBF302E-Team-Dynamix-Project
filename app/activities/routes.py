@@ -29,6 +29,9 @@ from . import sql
 bp = Blueprint("activities", __name__)
 
 STATUSES = {"going": "Going", "maybe": "Maybe", "not_going": "Not going"}
+WHEN = {"upcoming": "Upcoming", "past": "Past"}
+# NFR-06: long lists are shown 25 rows per page.
+PAGE_SIZE = 25
 RESERVATION_TYPES = {"accommodation": "Accommodation", "flight": "Flight",
                      "transport": "Transport", "restaurant": "Restaurant",
                      "ticket": "Ticket", "other": "Other"}
@@ -55,6 +58,24 @@ def _int(value):
         return int(value) if value not in (None, "") else None
     except ValueError:
         return None
+
+
+def _page():
+    """Page number from ?page=, at least 1."""
+    page = _int(request.args.get("page"))
+    return page if page and page > 0 else 1
+
+
+def _pages(rows):
+    """Number of pages for a list whose rows carry COUNT(*) OVER () as total_rows."""
+    total = rows[0]["total_rows"] if rows else 0
+    return total, max((total + PAGE_SIZE - 1) // PAGE_SIZE, 1)
+
+
+def _args(filters):
+    """Filters to keep in the page links; empty ones are dropped."""
+    return {k: (v.isoformat() if isinstance(v, date) else v)
+            for k, v in filters.items() if v is not None}
 
 
 def _date(value):
@@ -131,13 +152,19 @@ def _trip_of(row):
 def trip_list(trip_id):
     trip = load_trip(trip_id)
     filters = {"type": _int(request.args.get("type")), "day": _date(request.args.get("day"))}
+    page = _page()
     rows = query(sql.ACTIVITY_LIST, {"trip_id": trip_id, "user_id": _uid(),
-                                     "type_id": filters["type"], "day": filters["day"]})
+                                     "type_id": filters["type"], "day": filters["day"],
+                                     "limit": PAGE_SIZE, "offset": (page - 1) * PAGE_SIZE})
+    total, pages = _pages(rows)
+    if page > pages:
+        return redirect(url_for("activities.trip_list", trip_id=trip_id, **_args(filters)))
     organizer = trip["my_role"] == "organizer"
     for r in rows:
         r["can_change"] = r["created_by"] == _uid() or organizer
     days = [(d, list(items)) for d, items in groupby(rows, key=lambda r: r["activity_date"])]
-    return render_template("activities/index.html", trip=trip, days=days, total=len(rows),
+    return render_template("activities/index.html", trip=trip, days=days, total=total,
+                           page=page, pages=pages, args=_args(filters),
                            filters=filters, statuses=STATUSES,
                            types=query(sql.TRIP_TYPES, {"trip_id": trip_id}),
                            popular=query(sql.Q06_POPULAR, {"trip_id": trip_id}))
@@ -379,21 +406,29 @@ def plan(trip_id):
 def reservations(trip_id):
     trip = load_trip(trip_id)
     filters = {"type": request.args.get("type") or None,
-               "status": request.args.get("status") or None}
+               "status": request.args.get("status") or None,
+               "when": request.args.get("when") or None}
     if filters["type"] not in RESERVATION_TYPES:
         filters["type"] = None
     if filters["status"] not in RESERVATION_STATUSES:
         filters["status"] = None
-    rows = query(sql.RESERVATION_LIST, {"trip_id": trip_id, "rtype": filters["type"],
-                                        "status": filters["status"]})
+    if filters["when"] not in WHEN:
+        filters["when"] = None
+    params = {"trip_id": trip_id, "rtype": filters["type"], "status": filters["status"],
+              "when": filters["when"]}
+    page = _page()
+    rows = query(sql.RESERVATION_LIST, {**params, "limit": PAGE_SIZE,
+                                        "offset": (page - 1) * PAGE_SIZE})
+    total, pages = _pages(rows)
+    if page > pages:
+        return redirect(url_for("activities.reservations", trip_id=trip_id, **_args(filters)))
     organizer = trip["my_role"] == "organizer"
-    totals = {}
     for r in rows:
         r["can_change"] = r["created_by"] == _uid() or organizer
-        if r["status"] != "cancelled":
-            totals[r["currency_code"]] = totals.get(r["currency_code"], 0) + r["cost"]
+    totals = {t["currency_code"]: t["total"] for t in query(sql.RESERVATION_TOTALS, params)}
     return render_template("activities/reservations.html", trip=trip, reservations=rows,
-                           filters=filters, totals=totals,
+                           filters=filters, totals=totals, total=total, when=WHEN,
+                           page=page, pages=pages, args=_args(filters),
                            waiting=query(sql.Q07_UNCONVERTED, {"trip_id": trip_id}),
                            reservation_types=RESERVATION_TYPES,
                            reservation_statuses=RESERVATION_STATUSES)

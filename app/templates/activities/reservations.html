@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "activities/_macros.html" import money, reservation_badge, trip_tabs %}
+{% from "activities/_macros.html" import money, reservation_badge, trip_tabs, pager %}
 {% block title %}Reservations · {{ trip.name }}{% endblock %}
 {% block content %}
 {% set active = trip.status == 'active' %}
@@ -47,23 +47,30 @@
 
 {# ----------------------------------------------------------- filters #}
 <form method="get" class="row g-2 align-items-end mb-3">
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-md-2">
     <label class="form-label small text-muted mb-1" for="type">Type</label>
     <select class="form-select form-select-sm" id="type" name="type">
       <option value="">All types</option>
       {% for k, v in reservation_types.items() %}<option value="{{ k }}" {% if filters.type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
     </select>
   </div>
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-md-2">
     <label class="form-label small text-muted mb-1" for="status">Status</label>
     <select class="form-select form-select-sm" id="status" name="status">
       <option value="">Any status</option>
       {% for k, v in reservation_statuses.items() %}<option value="{{ k }}" {% if filters.status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
     </select>
   </div>
-  <div class="col-md-3 d-flex gap-2">
+  <div class="col-6 col-md-2">
+    <label class="form-label small text-muted mb-1" for="when">When</label>
+    <select class="form-select form-select-sm" id="when" name="when">
+      <option value="">Any time</option>
+      {% for k, v in when.items() %}<option value="{{ k }}" {% if filters.when == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3 d-flex gap-2">
     <button class="btn btn-outline-primary btn-sm flex-fill" type="submit">Filter</button>
-    {% if filters.type or filters.status %}<a class="btn btn-outline-secondary btn-sm flex-fill" href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Clear</a>{% endif %}
+    {% if filters.type or filters.status or filters.when %}<a class="btn btn-outline-secondary btn-sm flex-fill" href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Clear</a>{% endif %}
   </div>
 </form>
 
@@ -106,13 +113,14 @@
   </div>
 </div>
 <p class="small text-muted mt-2">
-  {{ reservations|length }} reservation{{ '' if reservations|length == 1 else 's' }}.
+  {{ total }} reservation{{ '' if total == 1 else 's' }}{% if pages > 1 %}, page {{ page }} of {{ pages }}{% endif %}.
   {% if totals %}Total without cancelled: {% for cur, amount in totals.items() %}{{ money(amount, cur) }}{{ ', ' if not loop.last }}{% endfor %}.{% endif %}
   Only the member who added a reservation or an organizer can change it.
 </p>
+{{ pager('activities.reservations', trip.trip_id, page, pages, args, 'Reservation pages') }}
 {% else %}
   <div class="card card-body text-center text-muted py-5">
-    {% if filters.type or filters.status %}No reservation matches the filters.{% else %}No reservations yet.{% endif %}
+    {% if filters.type or filters.status or filters.when %}No reservation matches the filters.{% else %}No reservations yet.{% endif %}
   </div>
 {% endif %}
 {% endblock %}
