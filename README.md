@@ -290,14 +290,17 @@ Log in and open **My money** in the menu, or **Balances & payments** on a trip p
   (paid expenses − own share + payments sent − payments received, in the trip's base
   currency, only confirmed payments count). The balances of a trip always add up to 0.
 - **Who should pay whom** (FR-22, Q-02): the settlement suggestions, at most members − 1
-  payments. *I paid this* next to a suggestion opens the payment form already filled in.
+  payments. *I paid this* next to a suggestion opens the payment form already filled in
+  with the part that is not already waiting for confirmation.
 - **Record a payment, confirm or reject it** (FR-23): receiver, amount, currency, date,
   method and note. The form is checked in Flask (positive amount with at most two decimals,
-  no future date, the receiver must be an active member) and the database CHECKs stay as
+  no date after today, at home or at the trip; the receiver must be an active member) and the database CHECKs stay as
   the last line of defence. A payment in another currency gets the exchange rate of that
   moment (NFR-10). The payment starts as *pending* and the receiver is notified in the same
   transaction. Only the receiver can confirm or reject it, only once; one SQL statement
   changes the status and notifies the payer. A rejected payment never changes a balance.
+  The answer counts only for the amount the receiver saw: if the payer edited the payment
+  in the meantime, nothing changes and the receiver is asked to check the new amount.
 - **Edit / withdraw a pending payment** (FR-24): the payer or an organizer of the trip. The
   other side is notified. A confirmed payment is never changed; a mistake is corrected with
   a new payment in the other direction.
@@ -306,18 +309,27 @@ Log in and open **My money** in the menu, or **Balances & payments** on a trip p
   wait. After 3 days the payer can send a **reminder** (FR-25, at most one a day per trip).
   Archived trips are read-only.
 - **Notifications** (`/notifications/`, FR-25): the bell in the menu shows the unread count.
-  The inbox filters by unread and type, pages 20 at a time; *Open* marks a notification read
+  The inbox filters by unread and type, pages 25 at a time; *Open* marks a notification read
   and goes to the page it is about. *Mark all as read*, *Delete* and *Delete read* clean up.
   Other modules create notifications with `notify(cur, user_id, trip_id, type, message)`
   from `app/notifications`, inside their own transaction.
 
 Every query filters on the logged-in user, so a user only sees and changes their own
 payments (or, as an organizer, the pending payments of their trip) and notifications;
-non-members of a trip get 404.
+non-members of a trip get 404. Every change of a payment first locks its trip
+(`SELECT ... FOR SHARE`), so it cannot slip in while a member leaves or the trip is archived.
 SQL: `app/payments/sql.py`, `app/notifications/sql.py`, routes: `app/payments/routes.py`,
 `app/notifications/routes.py`.
 
 Constraint tests for payments and notifications (all changes are rolled back):
 ```
 psql -U postgres -d team_dynamix -f sql/tests/05_omer_constraint_tests.sql
+```
+
+End-to-end test of payments, balances and notifications (balances and settlement, form
+validation, confirm / reject, edit / withdraw, reminders, the inbox, the 403/404 answers,
+and changes made at the same moment). It needs the seed data and the `.env` settings,
+registers its own users and trip, and deletes them at the end:
+```
+python tests/payments_e2e.py
 ```
