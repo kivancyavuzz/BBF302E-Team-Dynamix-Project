@@ -515,8 +515,13 @@ def change_role(trip_id, member_id):
         cur.execute(sql.LOCK_TRIP, params)          # serialise role changes (TA feedback)
         cur.execute(sql.PROMOTE if promote else sql.DEMOTE, params)
         done = cur.rowcount == 1
+        if not done:
+            cur.execute(sql.IS_MEMBER, params)
+            is_member = cur.fetchone() is not None
     if done:
         flash("Role updated.", "success")
+    elif not is_member:
+        flash("Not changed: this person is not a member of the trip.", "warning")
     else:
         flash("Not changed: a trip always needs at least one organizer." if not promote
               else "Not changed: the member is already an organizer.", "warning")
@@ -541,6 +546,10 @@ def _remove(trip_id, member_id, currency):
             who = "You still have" if member_id == _uid() else f"{state['full_name']} still has"
             raise RuleError(f"{who} an open balance of {state['balance']:+,.2f} {currency}. "
                             f"Settle up before leaving the trip.")
+        if state["pending_payments"]:
+            who = "You have" if member_id == _uid() else f"{state['full_name']} has"
+            raise RuleError(f"{who} a payment that is still waiting for confirmation. "
+                            f"Confirm, reject or withdraw it before leaving the trip.")
         cur.execute(sql.PARTICIPATIONS_DELETE, params)
         cur.execute(sql.MEMBER_DELETE, params)
         if cur.rowcount != 1:

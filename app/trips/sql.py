@@ -409,6 +409,9 @@ RETURNING m.user_id
 MEMBER_STATE = f"""
 SELECT m.user_id, m.member_role, u.full_name,
        ROUND({BALANCE.format(m='m')}, 2) AS balance,
+       (SELECT COUNT(*) FROM payments p
+        WHERE p.trip_id = m.trip_id AND p.status = 'pending'
+          AND %(member_id)s IN (p.payer_id, p.receiver_id))      AS pending_payments,
        m.member_role = 'organizer'
        AND NOT EXISTS (SELECT 1 FROM trip_members o
                        WHERE o.trip_id = m.trip_id AND o.user_id <> m.user_id
@@ -418,8 +421,9 @@ JOIN users u ON u.user_id = m.user_id
 WHERE m.trip_id = %(trip_id)s AND m.user_id = %(member_id)s
 """
 
-# Leaving (or being removed) needs a zero balance and must not take away the
-# last organizer; the member's activity participations go in the same transaction.
+# Leaving (or being removed) needs a zero balance and no unanswered payment, and
+# must not take away the last organizer; the member's activity participations
+# go in the same transaction.
 PARTICIPATIONS_DELETE = """
 DELETE FROM activity_participants p
 USING activities a
@@ -435,10 +439,15 @@ WHERE m.trip_id = %(trip_id)s AND m.user_id = %(member_id)s
                            WHERE o.trip_id = m.trip_id AND o.user_id <> m.user_id
                              AND o.member_role = 'organizer'))
   AND ABS({BALANCE.format(m='m')}) < 0.01
+  AND NOT EXISTS (SELECT 1 FROM payments p
+                  WHERE p.trip_id = m.trip_id AND p.status = 'pending'
+                    AND m.user_id IN (p.payer_id, p.receiver_id))
 RETURNING m.user_id
 """
 
 CURRENCIES = "SELECT currency_code, name, symbol FROM currencies ORDER BY currency_code"
+
+IS_MEMBER = "SELECT 1 FROM trip_members WHERE trip_id = %(trip_id)s AND user_id = %(member_id)s"
 
 # IANA zone names for the stop form (Region/City only, no abbreviations).
 TIME_ZONES = """
