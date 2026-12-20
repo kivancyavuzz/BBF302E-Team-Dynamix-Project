@@ -82,6 +82,9 @@ SELECT r AS result FROM (VALUES
  (pg_temp.expect('FK reservations.activity_id: unknown activity',
    format('INSERT INTO reservations (trip_id, activity_id, created_by, reservation_type, provider, start_datetime, cost, currency_code) VALUES (%s, 999999, 3, %L, %L, TIMESTAMP %L, 100, %L)',
           :t, 'ticket', 'Box office', '2027-09-02 10:00', 'TRY'), '23503')),
+ (pg_temp.expect('FK reservations (trip_id, activity_id): the activity of another trip cannot be linked',
+   format('INSERT INTO reservations (trip_id, activity_id, created_by, reservation_type, provider, start_datetime, cost, currency_code) VALUES (%s, %s, 3, %L, %L, TIMESTAMP %L, 100, %L)',
+          :t, (SELECT MIN(activity_id) FROM activities WHERE trip_id <> :t), 'ticket', 'Box office', '2027-09-02 10:00', 'TRY'), '23503')),
  (pg_temp.expect('FK reservations.created_by: unknown user',
    format(:'rcols' || '(%s, 999999, %L, %L, TIMESTAMP %L, NULL, 100, %L, %L)',
           :t, 'ticket', 'Box office', '2027-09-02 10:00', 'TRY', 'pending'), '23503')),
@@ -179,8 +182,8 @@ SELECT CASE WHEN COUNT(*) = 0 THEN 'PASS' ELSE 'FAIL' END
        || '  CASCADE removed the participations of a deleted activity' AS result
 FROM activity_participants WHERE activity_id = :act;
 SELECT CASE WHEN COUNT(*) = 1 AND MIN(activity_id) IS NULL THEN 'PASS' ELSE 'FAIL' END
-       || '  SET NULL: reservation kept, activity link cleared' AS result
-FROM reservations WHERE reservation_id = :res;
+       || '  SET NULL (activity_id): reservation kept in its trip, activity link cleared' AS result
+FROM reservations WHERE reservation_id = :res AND trip_id = :t;
 SELECT CASE WHEN COUNT(*) = 1 AND MIN(activity_id) IS NULL THEN 'PASS' ELSE 'FAIL' END
        || '  SET NULL: expense kept, activity link cleared' AS result
 FROM expenses WHERE expense_id = :exp;
@@ -223,6 +226,21 @@ FROM (SELECT trip_id, created_by FROM activities
       UNION ALL SELECT trip_id, created_by FROM reservations) x
 WHERE NOT EXISTS (SELECT 1 FROM trip_members m
                   WHERE m.trip_id = x.trip_id AND m.user_id = x.created_by);
+
+-- NFR-06: the columns of every foreign key are the leading columns of an
+-- index, in any order (sql/schema/06_furkan_indexes.sql), so CASCADE /
+-- SET NULL and the lookups "rows of this trip / of this user" do not read
+-- whole tables.
+SELECT CASE WHEN COUNT(*) = 0 THEN 'PASS' ELSE 'FAIL' END
+       || '  every foreign key is indexed (' || COUNT(*) || ' without an index'
+       || COALESCE(': ' || string_agg(c.conrelid::regclass || '.' || c.conname, ', '), '') || ')' AS result
+FROM pg_constraint c
+WHERE c.contype = 'f'
+  AND NOT EXISTS (SELECT 1 FROM pg_index i
+                  WHERE i.indrelid = c.conrelid
+                    AND (SELECT array_agg(k ORDER BY k)
+                         FROM unnest((i.indkey::INT2[])[0:cardinality(c.conkey) - 1]) k)
+                      = (SELECT array_agg(k ORDER BY k) FROM unnest(c.conkey) k));
 
 ROLLBACK;
 \echo 'Tests finished - all test data rolled back.'
