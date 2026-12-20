@@ -13,6 +13,7 @@ from flask import (Blueprint, abort, flash, redirect, render_template, request,
 
 from ..auth.decorators import login_required
 from ..db import query, transaction
+from ..notifications import notify
 from . import sql
 
 bp = Blueprint("trips", __name__)
@@ -401,9 +402,8 @@ def invite(trip_id):
             cur.execute(sql.INVITE, {"trip_id": trip_id, "user_id": _uid(),
                                      "invitee_id": user["user_id"]})
             if cur.rowcount == 1:
-                cur.execute(sql.NOTIFY, {
-                    "to_user": user["user_id"], "trip_id": trip_id,
-                    "message": f"{session['full_name']} invited you to “{trip['name']}”."})
+                notify(cur, user["user_id"], trip_id, "invitation",
+                       f"{session['full_name']} invited you to “{trip['name']}”.")
                 invited = True
             else:
                 invited = False
@@ -443,9 +443,8 @@ def accept(invitation_id):
         cur.execute(sql.ACCEPT, {"invitation_id": invitation_id, "user_id": _uid()})
         row = cur.fetchone()
         if row:
-            cur.execute(sql.NOTIFY, {
-                "to_user": row["invited_by"], "trip_id": row["trip_id"],
-                "message": f"{session['full_name']} accepted your invitation to “{row['trip_name']}”."})
+            notify(cur, row["invited_by"], row["trip_id"], "invitation",
+                   f"{session['full_name']} accepted your invitation to “{row['trip_name']}”.")
     if row is None:
         flash("This invitation is no longer open.", "info")
         return redirect(url_for("trips.my_invitations"))
@@ -460,9 +459,8 @@ def decline(invitation_id):
         cur.execute(sql.DECLINE, {"invitation_id": invitation_id, "user_id": _uid()})
         row = cur.fetchone()
         if row:
-            cur.execute(sql.NOTIFY, {
-                "to_user": row["invited_by"], "trip_id": row["trip_id"],
-                "message": f"{session['full_name']} declined your invitation to “{row['trip_name']}”."})
+            notify(cur, row["invited_by"], row["trip_id"], "invitation",
+                   f"{session['full_name']} declined your invitation to “{row['trip_name']}”.")
     flash("Invitation declined." if row else "This invitation is no longer open.",
           "success" if row else "info")
     return redirect(url_for("trips.my_invitations"))

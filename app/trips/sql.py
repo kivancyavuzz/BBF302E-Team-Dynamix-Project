@@ -306,11 +306,6 @@ ON CONFLICT (trip_id, invited_user_id) WHERE status = 'pending' DO NOTHING
 RETURNING invitation_id
 """
 
-NOTIFY = """
-INSERT INTO notifications (user_id, trip_id, notif_type, message)
-VALUES (%(to_user)s, %(trip_id)s, 'invitation', %(message)s)
-"""
-
 # Accept: one statement answers the invitation and adds the member; the CTE
 # passes on only the row it really changed, so a second click adds nobody.
 ACCEPT = """
