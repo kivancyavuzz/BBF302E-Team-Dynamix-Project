@@ -36,6 +36,19 @@
   {% endif %}
 </div>
 
+{# The pages of the other modules for this trip (FR-11 - FR-23). #}
+<nav class="trip-sections mb-3" aria-label="Trip sections">
+  <ul class="nav nav-pills flex-nowrap overflow-auto text-nowrap small">
+    <li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">Overview</a></li>
+    <li class="nav-item"><a class="nav-link" href="{{ url_for('activities.plan', trip_id=trip.trip_id) }}">Daily plan</a></li>
+    <li class="nav-item"><a class="nav-link" href="{{ url_for('activities.trip_list', trip_id=trip.trip_id) }}">Activities</a></li>
+    <li class="nav-item"><a class="nav-link" href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Reservations</a></li>
+    <li class="nav-item"><a class="nav-link" href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Expenses</a></li>
+    <li class="nav-item"><a class="nav-link" href="{{ url_for('expenses.report', trip_id=trip.trip_id) }}">Spending reports</a></li>
+    <li class="nav-item"><a class="nav-link" href="{{ url_for('payments.trip', trip_id=trip.trip_id) }}">Balances &amp; payments</a></li>
+  </ul>
+</nav>
+
 {% if trip.description %}<p class="mb-3">{{ trip.description }}</p>{% endif %}
 {% if not active %}
   <div class="alert alert-secondary py-2">Archived on {{ trip.archived_at.strftime('%d %b %Y') }}. The trip is read-only.</div>
@@ -125,17 +138,7 @@
 
 {# -------------------------------------------------------------- members #}
 <section id="members" class="mb-4">
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-    <h2 class="h5 mb-0">Members</h2>
-    <div class="d-flex flex-wrap gap-2">
-      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('activities.plan', trip_id=trip.trip_id) }}">Daily plan</a>
-      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('activities.trip_list', trip_id=trip.trip_id) }}">Activities</a>
-      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Reservations</a>
-      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Expenses</a>
-      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('expenses.report', trip_id=trip.trip_id) }}">Spending reports</a>
-      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('payments.trip', trip_id=trip.trip_id) }}">Balances &amp; payments</a>
-    </div>
-  </div>
+  <h2 class="h5">Members</h2>
   <div class="card">
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
