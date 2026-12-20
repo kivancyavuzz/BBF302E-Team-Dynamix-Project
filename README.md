@@ -33,7 +33,7 @@ docs/                 milestone reports and the ER diagram
 scripts/              generators for sample data
 sql/
   schema.sql          builds the whole database in dependency order
-  schema/             CREATE TABLE files, one per member
+  schema/             CREATE TABLE files, one per member, and the indexes (06)
   data/               sample data, one file per member, loaded in numeric order
   crud/               raw SQL CRUD demos, one file per member (rolled back at the end)
   queries/            complex queries planned in Milestone 2
@@ -53,7 +53,8 @@ run.py                starts the Flask development server
    psql -U postgres -d team_dynamix -f sql/schema.sql
    ```
    The script first drops existing tables, so it can be run again at any time.
-   It creates 15 tables and 33 foreign keys.
+   It creates 15 tables and 33 foreign keys, and an index on every foreign key
+   (`sql/schema/06_furkan_indexes.sql`, NFR-06).
 
 ## Loading sample data
 
@@ -155,8 +156,9 @@ pages share one tab bar (`/activities/trip/<id>/plan`, `/activities/trip/<id>`,
 - **Activities** (`/activities/trip/<id>`, FR-11, FR-12): the activities of the trip
   grouped by day, with type, time, location, estimated cost per person and the
   number of members going / maybe / not going (`COUNT(*) FILTER`). Filter by type
-  and day. The most popular activities, those at least half of the members are
-  going to, are listed on top (Q-06).
+  and day; 25 activities per page (`LIMIT / OFFSET`, total with `COUNT(*) OVER ()`).
+  The most popular activities, those at least half of the members are going to,
+  are listed on top (Q-06).
 - **Add, edit, delete** (`/activities/trip/<id>/new`, `/activities/<aid>/edit`,
   `/activities/<aid>/delete`, FR-11): any member of an active trip adds an
   activity and is marked as going in the same transaction. The day must lie within
@@ -176,10 +178,13 @@ pages share one tab bar (`/activities/trip/<id>/plan`, `/activities/trip/<id>`,
   highlighted and listed in a warning (Q-05, self-join on activities).
 - **Reservations** (`/activities/trip/<id>/reservations`, `.../reservations/new`,
   `/activities/reservations/<rid>/edit`, `/activities/reservations/<rid>/delete`,
-  FR-14, FR-15): filter by type and status; add, edit and delete (creator or
-  organizer); a reservation can be linked to an activity of the trip. Changing the
-  status notifies the other members (`reservation_status`). Deleting a reservation
-  keeps the expense made from it.
+  FR-14, FR-15): filter by type, status and time (upcoming or past, on the trip's
+  local clock), 25 per page with the total cost of the filtered reservations per
+  currency; add, edit and delete (creator or organizer). A reservation can be
+  linked to an activity of the trip; the composite foreign key
+  `(trip_id, activity_id)` lets the database refuse an activity of another trip.
+  Changing the status notifies the other members (`reservation_status`). Deleting
+  a reservation keeps the expense made from it.
 - **Turn into an expense** (`/activities/reservations/<rid>/expense`, FR-15): the
   reservations waiting to become an expense (upcoming, not cancelled, no expense
   yet, Q-07) are shown on top. The form suggests a category, the payer and the
@@ -191,6 +196,15 @@ pages share one tab bar (`/activities/trip/<id>/plan`, `/activities/trip/<id>`,
 Non-members of a trip get HTTP 404; members without the right to change a row get
 HTTP 403; archived trips are read-only. SQL: `app/activities/sql.py`, routes:
 `app/activities/routes.py`.
+
+**Performance and usability (NFR-06, NFR-07).** Every foreign key has an index,
+and the lists of a trip have indexes in the order the pages show them
+(`sql/schema/06_furkan_indexes.sql`); a test checks that no foreign key is left
+without one. Long lists (activities, reservations, expenses, notifications, admin
+users) show 25 rows per page. With the sample data every page loads in well under
+2 seconds. The pages work from a 360 px wide phone screen: wide tables scroll
+inside their own box (rule in `templates/base.html`), and the forms show each
+error next to its field.
 
 Constraint tests for activities, participants and reservations (all changes are rolled back):
 ```
@@ -214,7 +228,7 @@ Open any trip and click **Expenses** (`/expenses/trip/<id>`) or **Spending repor
   participants run in a single transaction; if the check fails everything rolls back.
 - **List, filter and open expenses** (`/expenses/trip/<id>`, `/expenses/<eid>`, FR-18):
   filter by category, payer, participant (`EXISTS` on `expense_shares`) and date
-  range, with 20 rows per page (`LIMIT / OFFSET`) and the filtered total in the
+  range, with 25 rows per page (`LIMIT / OFFSET`) and the filtered total in the
   trip's base currency (`COUNT(*) OVER ()`, `SUM(...) OVER ()`). Opening an expense
   shows its full breakdown, stored exchange rate and each participant's share.
 - **Edit or delete an expense** (`/expenses/<eid>/edit`, `/expenses/<eid>/delete`, FR-19):
