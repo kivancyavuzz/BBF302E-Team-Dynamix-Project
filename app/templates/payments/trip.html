@@ -88,6 +88,7 @@
   <h2 class="h5">Record a payment</h2>
   {% if receivers %}
   <form method="post" action="{{ url_for('payments.create', trip_id=trip.trip_id) }}" class="card card-body" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {{ payment_fields(form, errors, receivers, currencies, methods) }}
     <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
       <button class="btn btn-primary" type="submit">Record payment</button>
@@ -132,14 +133,17 @@
             {% if active and p.status == 'pending' %}
               {% if p.receiver_id == uid %}
                 <form class="d-inline" method="post" action="{{ url_for('payments.confirm', payment_id=p.payment_id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="btn btn-success btn-sm" type="submit">Confirm</button>
                 </form>
                 <form class="d-inline" method="post" action="{{ url_for('payments.reject', payment_id=p.payment_id) }}" onsubmit="return confirm('Reject this payment? It will not count in the balances.');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="btn btn-outline-danger btn-sm" type="submit">Reject</button>
                 </form>
               {% elif p.payer_id == uid or organizer %}
                 <a class="btn btn-link btn-sm px-1" href="{{ url_for('payments.edit', payment_id=p.payment_id) }}">Edit</a>
                 <form class="d-inline" method="post" action="{{ url_for('payments.withdraw', payment_id=p.payment_id) }}" onsubmit="return confirm('Withdraw this payment?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Withdraw</button>
                 </form>
               {% endif %}

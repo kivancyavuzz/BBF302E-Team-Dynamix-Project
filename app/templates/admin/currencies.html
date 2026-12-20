@@ -20,6 +20,7 @@
             <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.edit_currency', code=c.currency_code) }}">Edit</a>
             {% if c.currency_code != 'TRY' %}
             <form class="d-inline" method="post" action="{{ url_for('admin.delete_currency', code=c.currency_code) }}" onsubmit="return confirm('Delete {{ c.currency_code }}?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
             </form>
             {% endif %}
@@ -33,6 +34,7 @@
 
   <div class="col-lg-4">
     <form method="post" class="card card-body" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h2 class="h5 mb-3">Add a currency</h2>
       {{ input("code", "ISO code", form, errors, attrs='maxlength="3" placeholder="AUD" style="text-transform: uppercase"') }}
       {{ input("name", "Name", form, errors, attrs='maxlength="50" placeholder="Australian Dollar"') }}

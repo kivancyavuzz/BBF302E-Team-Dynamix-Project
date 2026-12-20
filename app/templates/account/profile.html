@@ -20,6 +20,7 @@
 
   <div class="col-lg-8">
     <form method="post" action="{{ url_for('account.profile') }}" class="card card-body mb-4" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h2 class="h5 mb-3">Profile</h2>
       {{ input("full_name", "Full name", form, errors, attrs='maxlength="100"') }}
       {{ input("phone", "Phone", form, errors, type="tel", required=False, attrs='maxlength="20" placeholder="+90 532 111 22 33"') }}
@@ -37,6 +38,7 @@
     </form>
 
     <form method="post" action="{{ url_for('account.change_password') }}" class="card card-body mb-4" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h2 class="h5 mb-3">Change password</h2>
       {% for name, label in [("current_password", "Current password"), ("new_password", "New password (at least 8 characters)"), ("confirm_password", "Repeat the new password")] %}
         <div class="mb-3">

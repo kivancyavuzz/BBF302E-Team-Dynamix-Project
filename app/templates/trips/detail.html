@@ -22,11 +22,13 @@
     {% if active %}
       <a class="btn btn-outline-primary btn-sm" href="{{ url_for('trips.edit', trip_id=trip.trip_id) }}">Edit trip</a>
       <form method="post" action="{{ url_for('trips.archive', trip_id=trip.trip_id) }}" data-confirm="Archive this trip? It becomes read-only and its open invitations are cancelled.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-outline-secondary btn-sm" type="submit">Archive</button>
       </form>
     {% endif %}
     {% if not trip.has_money %}
       <form method="post" action="{{ url_for('trips.delete', trip_id=trip.trip_id) }}" data-confirm="Delete this trip with its stops, members and invitations? This cannot be undone.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
       </form>
     {% else %}
@@ -94,15 +96,18 @@
           {% if organizer and active %}
           <td class="text-end pe-3 text-nowrap">
             <form class="d-inline" method="post" action="{{ url_for('trips.move_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="direction" value="up">
               <button class="btn btn-link btn-sm px-1" type="submit" {% if loop.first %}disabled{% endif %} title="Move up">▲</button>
             </form>
             <form class="d-inline" method="post" action="{{ url_for('trips.move_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="direction" value="down">
               <button class="btn btn-link btn-sm px-1" type="submit" {% if loop.last %}disabled{% endif %} title="Move down">▼</button>
             </form>
             <a class="btn btn-link btn-sm px-1" href="{{ url_for('trips.edit_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}">Edit</a>
             <form class="d-inline" method="post" action="{{ url_for('trips.delete_stop', trip_id=trip.trip_id, destination_id=s.destination_id) }}" data-confirm="Remove {{ s.city }} from the route?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Remove</button>
             </form>
           </td>
@@ -116,6 +121,7 @@
     </div>
     {% if organizer and active %}
     <form method="post" action="{{ url_for('trips.add_stop', trip_id=trip.trip_id) }}" class="card-body border-top bg-light" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="row g-2 align-items-start">
         {% macro f(name, label, type="text", attrs="") %}
           <label class="form-label small text-muted mb-1" for="stop_{{ name }}">{{ label }}</label>
@@ -156,6 +162,7 @@
           {% if organizer and active %}
           <td class="text-end pe-3 text-nowrap">
             <form class="d-inline" method="post" action="{{ url_for('trips.change_role', trip_id=trip.trip_id, member_id=m.user_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               {% if m.member_role == 'member' %}
                 <input type="hidden" name="role" value="organizer">
                 <button class="btn btn-link btn-sm px-1" type="submit">Make organizer</button>
@@ -166,6 +173,7 @@
             </form>
             {% if m.user_id != session.user_id %}
             <form class="d-inline" method="post" action="{{ url_for('trips.remove_member', trip_id=trip.trip_id, member_id=m.user_id) }}" data-confirm="Remove {{ m.full_name }} from the trip?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Remove</button>
             </form>
             {% endif %}
@@ -183,6 +191,7 @@
         {% else %}You can leave when your balance is 0.00.{% endif %}
       </span>
       <form method="post" action="{{ url_for('trips.leave', trip_id=trip.trip_id) }}" data-confirm="Leave this trip?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-outline-danger btn-sm" type="submit" {% if i_am_sole %}disabled{% endif %}>Leave trip</button>
       </form>
     </div>
@@ -197,6 +206,7 @@
   <div class="card">
     {% if active %}
     <form method="post" action="{{ url_for('trips.invite', trip_id=trip.trip_id) }}" class="card-body border-bottom bg-light" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label class="form-label small text-muted mb-1" for="invite_email">Invite a registered user by e-mail</label>
       <div class="input-group input-group-sm has-validation">
         <input class="form-control {% if invite_error %}is-invalid{% endif %}" type="email" id="invite_email" name="email" value="{{ invite_email }}" placeholder="friend@example.com">
@@ -220,6 +230,7 @@
           <td class="text-end pe-3">
             {% if i.status == 'pending' and active %}
             <form method="post" action="{{ url_for('trips.cancel_invitation', trip_id=trip.trip_id, invitation_id=i.invitation_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Cancel</button>
             </form>
             {% endif %}

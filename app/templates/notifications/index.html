@@ -6,10 +6,12 @@
   <h1 class="h3 mb-0">Notifications</h1>
   <div class="d-flex gap-2">
     <form method="post" action="{{ url_for('notifications.read_all') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% for k, v in filters.items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
       <button class="btn btn-outline-primary btn-sm" type="submit" {% if not unread_notification_count %}disabled{% endif %}>Mark all as read</button>
     </form>
     <form method="post" action="{{ url_for('notifications.clear_read') }}" onsubmit="return confirm('Delete all read notifications?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-outline-danger btn-sm" type="submit">Delete read</button>
     </form>
   </div>
@@ -34,9 +36,11 @@
       </div>
       <div class="text-nowrap">
         <form class="d-inline" method="post" action="{{ url_for('notifications.open_one', notification_id=n.notification_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="btn btn-outline-primary btn-sm" type="submit">Open</button>
         </form>
         <form class="d-inline" method="post" action="{{ url_for('notifications.delete', notification_id=n.notification_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           {% for k, v in filters.items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
           <button class="btn btn-link btn-sm text-danger" type="submit" title="Delete">Delete</button>
         </form>

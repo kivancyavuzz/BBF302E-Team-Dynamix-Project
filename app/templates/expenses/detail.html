@@ -22,6 +22,7 @@
   <div class="d-flex gap-2">
     <a class="btn btn-outline-primary btn-sm" href="{{ url_for('expenses.edit', expense_id=expense.expense_id) }}">Edit</a>
     <form method="post" action="{{ url_for('expenses.delete', expense_id=expense.expense_id) }}" onsubmit="return confirm('Delete this expense and its shares? All participants will be notified.');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
     </form>
   </div>

@@ -36,10 +36,12 @@
         {% if p.trip_status == 'active' %}
         <span class="text-nowrap">
           <form class="d-inline" method="post" action="{{ url_for('payments.confirm', payment_id=p.payment_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="next" value="{{ url_for('payments.index') }}#to-confirm">
             <button class="btn btn-success btn-sm" type="submit">Confirm</button>
           </form>
           <form class="d-inline" method="post" action="{{ url_for('payments.reject', payment_id=p.payment_id) }}" onsubmit="return confirm('Reject this payment? It will not count in the balances.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="next" value="{{ url_for('payments.index') }}#to-confirm">
             <button class="btn btn-outline-danger btn-sm" type="submit">Reject</button>
           </form>
@@ -100,10 +102,12 @@
         {% if p.trip_status == 'active' %}
         <span class="text-nowrap">
           <form class="d-inline" method="post" action="{{ url_for('payments.remind', payment_id=p.payment_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-outline-secondary btn-sm" type="submit" {% if not p.can_remind %}disabled title="Possible after 3 days, once a day"{% endif %}>Remind</button>
           </form>
           <a class="btn btn-link btn-sm px-1" href="{{ url_for('payments.edit', payment_id=p.payment_id) }}">Edit</a>
           <form class="d-inline" method="post" action="{{ url_for('payments.withdraw', payment_id=p.payment_id) }}" onsubmit="return confirm('Withdraw this payment?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="next" value="{{ url_for('payments.index') }}#sent">
             <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Withdraw</button>
           </form>

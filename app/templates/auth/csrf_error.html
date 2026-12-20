@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Form expired{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-6">
+    <h1 class="h3 mb-3">The form could not be sent</h1>
+    <p>The security token of the form was missing or did not match your session.
+       This happens when a page was open for a long time, after logging in or out in
+       another tab, or when the form was sent from another web site.</p>
+    <p class="mb-0">Nothing was saved. Go back, reload the page and try again.</p>
+  </div>
+</div>
+{% endblock %}

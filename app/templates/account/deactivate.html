@@ -40,6 +40,7 @@
       <a class="btn btn-outline-secondary" href="{{ url_for('account.profile') }}">Back to my account</a>
     {% else %}
       <form method="post" class="card card-body" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <p>All your trips are settled. After deactivation you cannot log in any more; an admin can reactivate the account later.</p>
         <div class="mb-3">
           <label class="form-label" for="password">Enter your password to confirm</label>

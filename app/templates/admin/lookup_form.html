@@ -8,6 +8,7 @@
 <div class="row">
   <div class="col-lg-5">
     <form method="post" class="card card-body" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h2 class="h5 mb-3">Edit {{ info.singular }}</h2>
       {{ input("name", "Name", form, errors, attrs='maxlength="50"') }}
       {{ input("description", "Description", form, errors, required=False, attrs='maxlength="255"') }}

@@ -19,10 +19,12 @@
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.edit_lookup', kind=kind, item_id=r.id) }}">Edit</a>
             <form class="d-inline" method="post" action="{{ url_for('admin.toggle_lookup', kind=kind, item_id=r.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="active" value="{{ '0' if r.is_active else '1' }}">
               <button class="btn btn-sm btn-outline-secondary" type="submit">{{ 'Deactivate' if r.is_active else 'Activate' }}</button>
             </form>
             <form class="d-inline" method="post" action="{{ url_for('admin.delete_lookup', kind=kind, item_id=r.id) }}" onsubmit="return confirm('Delete “{{ r.name }}”? If it is used, it will be deactivated instead.');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
             </form>
           </td>
@@ -35,6 +37,7 @@
 
   <div class="col-lg-4">
     <form method="post" class="card card-body" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h2 class="h5 mb-3">Add {{ info.singular }}</h2>
       {{ input("name", "Name", form, errors, attrs='maxlength="50"') }}
       {{ input("description", "Description", form, errors, required=False, attrs='maxlength="255"') }}

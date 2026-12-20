@@ -31,19 +31,23 @@
         <h2 class="h6">Actions</h2>
         <div class="d-flex flex-wrap gap-2">
           <form method="post" action="{{ url_for('admin.change_role', user_id=user.user_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="role" value="{{ 'user' if user.system_role == 'admin' else 'admin' }}">
             <button class="btn btn-sm btn-outline-primary" type="submit">{{ 'Make regular user' if user.system_role == 'admin' else 'Make admin' }}</button>
           </form>
           {% if user.is_active %}
             <form method="post" action="{{ url_for('admin.deactivate_user', user_id=user.user_id) }}" onsubmit="return confirm('Deactivate {{ user.full_name }}? Trips where they are the only organizer get a new organizer.');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-outline-warning" type="submit">Deactivate</button>
             </form>
           {% else %}
             <form method="post" action="{{ url_for('admin.reactivate_user', user_id=user.user_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-outline-success" type="submit">Reactivate</button>
             </form>
           {% endif %}
           <form method="post" action="{{ url_for('admin.delete_user', user_id=user.user_id) }}" onsubmit="return confirm('Delete this account permanently? Only accounts without trip data can be deleted.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
           </form>
         </div>

@@ -17,12 +17,14 @@
     <div class="d-flex gap-2">
       {% if i.trip_status == 'active' %}
       <form method="post" action="{{ url_for('trips.accept', invitation_id=i.invitation_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-success" type="submit">Accept</button>
       </form>
       {% else %}
       <span class="text-muted small align-self-center">The trip was archived, so it can no longer be joined.</span>
       {% endif %}
       <form method="post" action="{{ url_for('trips.decline', invitation_id=i.invitation_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-outline-secondary" type="submit">Decline</button>
       </form>
     </div>

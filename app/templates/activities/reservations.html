@@ -102,6 +102,7 @@
             <a class="btn btn-link btn-sm px-1" href="{{ url_for('activities.edit_reservation', reservation_id=r.reservation_id) }}">Edit</a>
             <form class="d-inline" method="post" action="{{ url_for('activities.delete_reservation', reservation_id=r.reservation_id) }}"
                   onsubmit="return confirm('Delete the reservation with {{ r.provider|e }}?{% if r.expense_id %} The expense made from it will be kept.{% endif %}');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Delete</button>
             </form>
           {% endif %}

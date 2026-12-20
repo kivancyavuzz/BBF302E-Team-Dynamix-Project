@@ -28,6 +28,7 @@
 {% macro answer_buttons(activity_id, my_status, labels, next='detail', disabled=False) %}
   <form class="d-inline-flex flex-wrap gap-1" method="post"
         action="{{ url_for('activities.participation', activity_id=activity_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="next" value="{{ next }}">
     {% set styles = {'going': 'success', 'maybe': 'warning', 'not_going': 'secondary'} %}
     {% for key, label in labels.items() %}

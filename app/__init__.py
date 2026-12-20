@@ -8,6 +8,7 @@ from flask import Flask
 
 from .config import Config
 from . import db
+from .auth import csrf
 
 
 def create_app(config_class=Config):
@@ -15,6 +16,7 @@ def create_app(config_class=Config):
     app.config.from_object(config_class)
 
     db.init_app(app)
+    csrf.init_app(app)      # NFR-03: every POST must carry the session's CSRF token
 
     # One blueprint per module (NFR-08). Teammates add theirs here,
     # e.g. trips, activities, expenses, payments.

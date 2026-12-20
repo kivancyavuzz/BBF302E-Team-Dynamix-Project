@@ -13,6 +13,7 @@
     </nav>
     <h1 class="h3 mb-3">{{ 'Edit trip' if trip else 'Plan a new trip' }}</h1>
     <form method="post" class="card card-body" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {{ input("name", "Trip name", form, errors, attrs='maxlength="100" placeholder="e.g. Tokyo & Kyoto Discovery"') }}
       <div class="mb-3">
         <label class="form-label" for="description">Description <span class="text-muted small">(optional)</span></label>

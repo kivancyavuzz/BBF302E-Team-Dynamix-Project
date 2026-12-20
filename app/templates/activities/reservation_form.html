@@ -21,6 +21,7 @@
     {% endif %}
 
     <form method="post" class="card card-body" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="row g-3">
         <div class="col-md-4">
           <label class="form-label" for="reservation_type">Type</label>

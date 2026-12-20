@@ -21,6 +21,7 @@
     <p class="text-muted mb-3">{{ trip.name }} ({{ trip.start_date.strftime('%d %b') }} – {{ trip.end_date.strftime('%d %b %Y') }}) · base currency {{ trip.base_currency }}</p>
 
     <form method="post" class="card card-body" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="row g-3">
         <div class="col-md-8">
           <label class="form-label" for="description">Description</label>

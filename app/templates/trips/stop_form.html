@@ -13,6 +13,7 @@
     </nav>
     <h1 class="h3 mb-3">Edit stop {{ stop.stop_order }}</h1>
     <form method="post" class="card card-body" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="row">
         <div class="col-sm-6">{{ input("city", "City", form, errors, attrs='maxlength="100"') }}</div>
         <div class="col-sm-6">{{ input("country", "Country", form, errors, attrs='maxlength="100"') }}</div>
