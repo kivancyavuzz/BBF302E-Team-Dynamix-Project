@@ -20,6 +20,7 @@ import psycopg2
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from app import create_app  # noqa: E402
 from app.config import Config  # noqa: E402
+from app.auth.csrf import FIELD as CSRF_FIELD, SESSION_KEY as CSRF_KEY  # noqa: E402
 
 app = create_app()
 conn = psycopg2.connect(host=Config.DB_HOST, port=Config.DB_PORT, dbname=Config.DB_NAME,
@@ -52,14 +53,28 @@ class User:
 
     def __init__(self, email, password):
         self.c = app.test_client()
-        r = self.c.post("/auth/login", data={"email": email, "password": password})
+        self.c.get("/auth/login")                    # like a browser: the form brings the CSRF token
+        r = self.c.post("/auth/login", data={"email": email, "password": password,
+                                              CSRF_FIELD: self.token()})
         assert r.status_code in (302, 303), f"login failed for {email}"
+
+    def token(self):
+        """The CSRF token of this session, as the hidden field of every form sends it."""
+        if not self._has_token():
+            self.c.get("/auth/login")                # any page with a form creates the token
+        with self.c.session_transaction() as s:
+            return s.get(CSRF_KEY, "")
+
+    def _has_token(self):
+        with self.c.session_transaction() as s:
+            return bool(s.get(CSRF_KEY))
 
     def get(self, path):
         return self.c.get(path)
 
     def post(self, path, data=None, follow=False):
-        return self.c.post(path, data=data or {}, follow_redirects=follow)
+        return self.c.post(path, data=dict(data or {}, **{CSRF_FIELD: self.token()}),
+                           follow_redirects=follow)
 
 
 def text(r):
