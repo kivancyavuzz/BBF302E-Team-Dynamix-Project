@@ -242,7 +242,7 @@ Constraint tests for activities, participants and reservations (all changes are 
 psql -U postgres -d team_dynamix -f sql/tests/03_furkan_constraint_tests.sql
 ```
 
-End-to-end test of the activities pages (51 checks: create, answer, edit and delete
+End-to-end test of the activities pages (55 checks: create, answer, edit and delete
 activities, the Q-05 clash in the plan, reservations and their status notices, Q-07
 and the upcoming filter, turning a reservation into an expense once, 25-row pages,
 the 403/404 answers to members and outsiders, the CSRF token and odd input). It uses

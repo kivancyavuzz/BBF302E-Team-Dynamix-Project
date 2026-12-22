@@ -167,6 +167,20 @@ def steps():
     r = demo.post(f"/activities/trip/{TRIP}/reservations/new",
                   reservation(TAG + "Nul\x00", "2027-03-13T10:00", "2027-03-13T11:00", "10"))
     check(redirected(r), "a NUL character in a reservation field is dropped, no error 500")
+    huge = "9" * 20
+    r = demo.post(f"/activities/trip/{TRIP}/new", activity(TAG + "Huge", est_cost="1e50"))
+    check(r.status_code == 400 and "too large" in text(r), "a cost of 1e50 is refused at the field, no error 500")
+    r = demo.post(f"/activities/trip/{TRIP}/reservations/new",
+                  reservation(TAG + "Huge", "2027-03-13T10:00", "2027-03-13T11:00", "1e50"))
+    check(r.status_code == 400 and "too large" in text(r), "a reservation cost of 1e50 is refused, no error 500")
+    check(all(demo.get(u).status_code < 500 for u in (
+              f"/activities/trip/{TRIP}?page={huge}", f"/activities/trip/{TRIP}?type={huge}",
+              f"/activities/trip/{TRIP}/reservations?page={huge}",
+              f"/activities/trip/{TRIP}/reservations/new?activity={huge}",
+              f"/activities/{huge}", f"/activities/reservations/{huge}/edit")),
+          "numbers too large for an INTEGER in the address are no server error")
+    r = demo.post(f"/activities/trip/{TRIP}/new", activity(TAG + "Huge type", type_id=huge))
+    check(r.status_code == 400, "an activity type id too large for an INTEGER is refused")
     r = demo.post(f"/activities/trip/{TRIP}/new", activity(TAG + "Cruise", location="Eminönü pier",
                                                          est_cost="450"))
     check(redirected(r), "a valid activity is created")
