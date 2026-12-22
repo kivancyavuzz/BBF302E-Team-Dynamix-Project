@@ -53,11 +53,18 @@ def _uid():
     return session["user_id"]
 
 
+# PostgreSQL INTEGER range: an id or a page number outside it cannot match a
+# row, and sending it would make the query fail.
+INT_MIN, INT_MAX = -2**31, 2**31 - 1
+
+
 def _int(value):
+    """A whole number in the INTEGER range, or None."""
     try:
-        return int(value) if value not in (None, "") else None
+        number = int(value) if value not in (None, "") else None
     except ValueError:
         return None
+    return number if number is None or INT_MIN <= number <= INT_MAX else None
 
 
 def _page():
@@ -107,10 +114,11 @@ def _money(text):
         return None, "Enter a number, e.g. 25.00."
     if not value.is_finite() or value < 0:
         return None, "The amount must be 0 or more."
-    if value != value.quantize(CENT):
-        return None, "Use at most two decimals."
+    # Checked before quantize(): 1e50 would overflow the decimal context.
     if value > MAX_MONEY:
         return None, "The amount is too large."
+    if value != value.quantize(CENT):
+        return None, "Use at most two decimals."
     return value, None
 
 
