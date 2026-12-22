@@ -14,7 +14,7 @@
   --tdx-muted: #5b6b80;
   --tdx-line: #d9e2ec;
   --tdx-line-strong: #b5c4d4;
-  --tdx-primary: #0e7c86;
+  --tdx-primary: #0b737c;
   --tdx-primary-strong: #0a5f67;
   --tdx-primary-soft: #dff1f2;
   --tdx-accent: #e9a23b;
@@ -26,16 +26,16 @@
   --bs-secondary-color: var(--tdx-muted);
   --bs-tertiary-bg: var(--tdx-surface-2);
   --bs-border-color: var(--tdx-line);
-  --bs-primary: #0e7c86;
-  --bs-primary-rgb: 14, 124, 134;
+  --bs-primary: #0b737c;
+  --bs-primary-rgb: 11, 115, 124;
   --bs-primary-text-emphasis: #0a5f67;
   --bs-primary-bg-subtle: #dff1f2;
   --bs-primary-border-subtle: #a9d8dc;
-  --bs-link-color: #0e7c86;
-  --bs-link-color-rgb: 14, 124, 134;
+  --bs-link-color: #0b737c;
+  --bs-link-color-rgb: 11, 115, 124;
   --bs-link-hover-color: #0a5f67;
   --bs-link-hover-color-rgb: 10, 95, 103;
-  --bs-focus-ring-color: rgba(14, 124, 134, .3);
+  --bs-focus-ring-color: rgba(11, 115, 124, .3);
 }
 
 [data-bs-theme="dark"] {
@@ -134,6 +134,20 @@ a { text-underline-offset: .18em; }
 .tdx-theme-toggle:hover { background: rgba(255, 255, 255, .1); }
 .tdx-theme-toggle:focus-visible { outline: 2px solid var(--tdx-accent); outline-offset: 2px; }
 
+/* On a phone the brand takes the first line and the menu one scrollable line. */
+@media (max-width: 767.98px) {
+  .tdx-nav .container { row-gap: .25rem; }
+  .tdx-nav .navbar-brand { width: 100%; }
+  .tdx-nav .navbar-nav {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    margin-left: 0 !important;
+    width: 100%;
+    scrollbar-width: none;
+  }
+  .tdx-nav .navbar-nav::-webkit-scrollbar { display: none; }
+}
+
 /* ---------------------------------------------------------------- buttons */
 .btn { font-weight: 600; border-radius: .6rem; }
 .btn-sm { border-radius: .5rem; }
@@ -158,6 +172,13 @@ a { text-underline-offset: .18em; }
 }
 [data-bs-theme="dark"] .btn-outline-primary { --bs-btn-hover-color: #06232a; --bs-btn-active-color: #06232a; }
 .btn-outline-secondary { --bs-btn-color: var(--tdx-muted); --bs-btn-border-color: var(--tdx-line-strong); }
+/* Bootstrap's yellow text on white is hard to read; a deeper amber keeps the meaning. */
+.btn-outline-warning { --bs-btn-color: #8a5300; --bs-btn-border-color: #d99a1e; --bs-btn-hover-bg: #f2b75b; --bs-btn-hover-border-color: #f2b75b; --bs-btn-hover-color: #2b1d05; --bs-btn-active-bg: #f2b75b; --bs-btn-active-color: #2b1d05; }
+[data-bs-theme="dark"] .btn-outline-warning { --bs-btn-color: #f2c46b; --bs-btn-border-color: #b98a2e; }
+.btn-outline-success { --bs-btn-color: #18794e; }
+[data-bs-theme="dark"] .btn-outline-success { --bs-btn-color: #5fd39a; --bs-btn-border-color: #2f8f63; }
+.text-warning { color: #8a5300 !important; }
+[data-bs-theme="dark"] .text-warning { color: #f2c46b !important; }
 
 /* ---------------------------------------------------------------- tabs, forms, tables */
 .nav-tabs { border-bottom: 1px solid var(--tdx-line); gap: .25rem; }

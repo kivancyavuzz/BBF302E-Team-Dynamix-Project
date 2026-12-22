@@ -96,7 +96,9 @@ Demo logins:
    ```
    python run.py
    ```
-   The home page runs raw SQL against the database and lists the currencies.
+   Visitors see a short introduction of the planner; after logging in you land on
+   **My trips**. The sun/moon button in the menu switches between the light and the
+   dark theme.
    `/auth/register` and `/auth/login` create and check users; `/admin` is only
    open to admin accounts.
 
@@ -234,8 +236,14 @@ and the lists of a trip have indexes in the order the pages show them
 without one. Long lists (activities, reservations, expenses, notifications, admin
 users) show 25 rows per page. With the sample data every page loads in well under
 2 seconds. The pages work from a 360 px wide phone screen: wide tables scroll
-inside their own box (rule in `templates/base.html`), and the forms show each
-error next to its field.
+inside their own box and the menu becomes one scrollable line, and every form
+shows each error next to its field. The interface speaks the user's language: no
+table names or requirement codes on the pages. One stylesheet
+(`app/static/css/theme.css`) gives every page the same travel palette with a light
+and a dark theme (the choice is kept in the browser; the first visit follows the
+system setting), checked for WCAG AA text contrast; the daily plan is drawn as a
+route. Addresses that do not exist, a refused form and server errors show a page in
+the same layout with a way back (`app/errors.py`).
 
 Constraint tests for activities, participants and reservations (all changes are rolled back):
 ```
