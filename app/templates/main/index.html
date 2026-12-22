@@ -1,65 +1,51 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<div class="row align-items-center g-5 py-4 tdx-hero">
-  <div class="col-lg-6">
-    <h1 class="mb-3">Plan the trip together. Settle up without the awkward maths.</h1>
-    <p class="lead text-muted mb-4">
-      Keep the route, the daily plan, the bookings and every shared cost in one place.
+<section class="cover hero">
+  <img src="{{ url_for('static', filename='img/cities/istanbul.webp') }}" alt="">
+  <div class="hero-in">
+    <h1>Plan the trip together. Settle up without the awkward maths.</h1>
+    <p class="lead">
+      The route, the daily plan, the bookings and every shared cost in one place.
       See who owes whom, and let each payment be confirmed by the person who got it.
     </p>
     <div class="d-flex flex-wrap gap-2">
-      <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Create an account</a>
-      <a class="btn btn-outline-primary btn-lg" href="{{ url_for('auth.login') }}">Log in</a>
+      <a class="btn btn-lg btn-pearl" href="{{ url_for('auth.register') }}">Create an account</a>
+      <a class="btn btn-lg glass on-cover" href="{{ url_for('auth.login') }}">Log in</a>
     </div>
     {% if stats and stats.trips %}
-      <p class="small text-muted mt-3 mb-0">
+      <p class="small mt-4 mb-0">
         {{ "{:,}".format(stats.trips) }} trips, {{ "{:,}".format(stats.activities) }} activities and
         {{ "{:,}".format(stats.expenses) }} shared expenses planned so far.
       </p>
     {% endif %}
   </div>
+</section>
 
-  <div class="col-lg-6">
-    <div class="card p-3 p-md-4">
-      <svg class="tdx-route w-100" viewBox="0 0 520 210" role="img"
-           aria-label="A trip from Istanbul to Rome to Paris drawn as a dashed flight path">
-        <path d="M40 160 C 150 40, 230 40, 260 110 S 400 190, 480 60"
-              fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="7 8" stroke-linecap="round"/>
-        <g>
-          <circle cx="40" cy="160" r="9" fill="currentColor"/>
-          <circle cx="260" cy="110" r="9" fill="var(--tdx-surface)" stroke="var(--tdx-accent)" stroke-width="4"/>
-          <circle cx="480" cy="60" r="9" fill="currentColor"/>
-        </g>
-        <text class="city" x="28" y="190">Istanbul</text>
-        <text class="time" x="28" y="204">Fri 12 Mar · 07:45</text>
-        <text class="city" x="244" y="138" text-anchor="end">Rome</text>
-        <text class="time" x="244" y="152" text-anchor="end">2 nights · 3 bookings</text>
-        <text class="city" x="466" y="36" text-anchor="end">Paris</text>
-        <text class="time" x="466" y="22" text-anchor="end">Mon 15 Mar · 19:30</text>
-        <g transform="translate(390 140) rotate(-40)">
-          <text x="0" y="0" font-size="22" fill="var(--tdx-accent)">&#9992;</text>
-        </g>
-      </svg>
-      <div class="row g-3 mt-1 small">
-        <div class="col-sm-6">
-          <div class="fw-bold">Daily plan</div>
-          <div class="text-muted">Activities and bookings day by day, in local time, with a warning when two plans clash.</div>
-        </div>
-        <div class="col-sm-6">
-          <div class="fw-bold">Shared expenses</div>
-          <div class="text-muted">Split equally, by amount or by percentage, in any currency.</div>
-        </div>
-        <div class="col-sm-6">
-          <div class="fw-bold">Route and members</div>
-          <div class="text-muted">Add the cities you visit and invite your friends.</div>
-        </div>
-        <div class="col-sm-6">
-          <div class="fw-bold">Settle up</div>
-          <div class="text-muted">The fewest payments that settle the trip, each confirmed by its receiver.</div>
-        </div>
-      </div>
-    </div>
+<section class="show" aria-label="What you can do">
+  <div class="card">
+    <h2>One plan for every day</h2>
+    <p>Activities and bookings in the local time of the city, with a warning when two of them clash.</p>
+    <ol>
+      <li><time>09:30</time><span>Hagia Sophia</span><span class="badge text-bg-success">5 going</span></li>
+      <li><time>13:00</time><span>Lunch in Karaköy</span><span class="badge text-bg-warning">2 maybe</span></li>
+      <li><time>18:45</time><span>Ferry to Kadıköy</span><span class="badge text-bg-light">Booked</span></li>
+    </ol>
   </div>
-</div>
+  <div class="card" data-bee-seat data-bee-photo>
+    <h2>The fewest payments that settle it</h2>
+    <p>Split costs equally, by amount or by percentage, in any currency.</p>
+    <ul>
+      <li><span>Mert pays Elif</span><span class="sum">64.20 EUR</span></li>
+      <li><span>Can pays Elif</span><span class="sum">18.50 EUR</span></li>
+      <li><span>Everyone else</span><span class="text-muted">settled up</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="strip" aria-label="Cities">
+  {% for name, file in [('Tokyo', 'tokyo'), ('Paris', 'paris'), ('Rome', 'rome'), ('Barcelona', 'barcelona')] %}
+  <figure class="cover"><img src="{{ url_for('static', filename='img/cities/' ~ file ~ '.webp') }}" alt="" loading="lazy"><figcaption>{{ name }}</figcaption></figure>
+  {% endfor %}
+</section>
 {% endblock %}

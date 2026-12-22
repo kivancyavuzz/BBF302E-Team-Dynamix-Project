@@ -1,4 +1,4 @@
-<!doctype html>
+{% from "_bee.html" import bee %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -17,10 +17,9 @@
     })();
   </script>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/bee.svg') }}">
   <link href="{{ url_for('static', filename='css/theme.css') }}" rel="stylesheet">
+  <script src="{{ url_for('static', filename='js/covers.js') }}"></script>
   <style>
     /* NFR-07: the pages stay usable from 360 px. A table that is wider than
        the screen scrolls sideways inside its own box instead of widening the
@@ -36,53 +35,77 @@
   </style>
 </head>
 <body class="bg-light">
-<nav class="navbar navbar-expand navbar-dark tdx-nav mb-4">
-  <div class="container flex-wrap">
-    <a class="navbar-brand" href="{{ url_for('main.index') }}"><span class="tdx-mark" aria-hidden="true">&#9992;</span>Group Travel Planner</a>
-    <ul class="navbar-nav ms-auto flex-wrap text-nowrap">
+<header class="container tdx-bar">
+<nav class="navbar navbar-expand tdx-nav glass" aria-label="Main menu">
+    <a class="navbar-brand" href="{{ url_for('main.index') }}">{{ bee() }}Group Travel Planner</a>
+    <ul class="navbar-nav nav-pages ms-auto text-nowrap">
+      {% macro item(endpoint, label, active, count=0, title="") %}
+        <li class="nav-item">
+          <a class="nav-link {% if active %}active{% endif %}" {% if active %}aria-current="page"{% endif %} href="{{ url_for(endpoint) }}">{{ label }}
+            {%- if count %}<span class="badge text-bg-warning ms-1" {% if title %}title="{{ title }}"{% endif %}>{{ count }}</span>{% endif %}</a>
+        </li>
+      {% endmacro %}
+      {% set here = request.endpoint or '' %}
       {% if session.user_id %}
-        <li class="nav-item"><a class="nav-link {% if request.endpoint and request.endpoint.startswith('trips.') and request.endpoint != 'trips.my_invitations' %}active{% endif %}" href="{{ url_for('trips.index') }}">My trips</a></li>
-        <li class="nav-item">
-          <a class="nav-link {% if request.endpoint == 'trips.my_invitations' %}active{% endif %}" href="{{ url_for('trips.my_invitations') }}">Invitations
-            {% if pending_invitation_count %}<span class="badge rounded-pill text-bg-warning ms-1">{{ pending_invitation_count }}</span>{% endif %}</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if request.endpoint and request.endpoint.startswith('payments.') %}active{% endif %}" href="{{ url_for('payments.index') }}">My money
-            {% if payments_to_confirm_count %}<span class="badge rounded-pill text-bg-warning ms-1" title="Payments to confirm">{{ payments_to_confirm_count }}</span>{% endif %}</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if request.endpoint and request.endpoint.startswith('notifications.') %}active{% endif %}" href="{{ url_for('notifications.index') }}" title="Notifications" aria-label="Notifications">&#128276;{% if unread_notification_count %}<span class="badge rounded-pill text-bg-danger ms-1">{{ unread_notification_count }}</span>{% endif %}</a>
-        </li>
-        {% if session.system_role == 'admin' %}
-          <li class="nav-item"><a class="nav-link {% if request.endpoint and request.endpoint.startswith('admin.') %}active{% endif %}" href="{{ url_for('admin.dashboard') }}">Admin</a></li>
-        {% endif %}
-        <li class="nav-item"><a class="nav-link {% if request.endpoint and request.endpoint.startswith('account.') %}active{% endif %}" href="{{ url_for('account.profile') }}">{{ session.full_name }}</a></li>
-        <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.logout') }}">Log out</a></li>
+        {{ item('trips.index', 'My trips', here.startswith('trips.') and here != 'trips.my_invitations') }}
+        {{ item('trips.my_invitations', 'Invitations', here == 'trips.my_invitations', pending_invitation_count) }}
+        {{ item('payments.index', 'My money', here.startswith('payments.'), payments_to_confirm_count, 'Payments to confirm') }}
+        {% if session.system_role == 'admin' %}{{ item('admin.dashboard', 'Admin', here.startswith('admin.')) }}{% endif %}
+        {{ item('account.profile', session.full_name, here.startswith('account.')) }}
+        {{ item('auth.logout', 'Log out', False) }}
       {% else %}
-        <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login') }}">Log in</a></li>
-        <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.register') }}">Register</a></li>
+        {{ item('auth.login', 'Log in', here == 'auth.login') }}
+        <li class="nav-item"><a class="nav-link nav-cta" href="{{ url_for('auth.register') }}">Register</a></li>
       {% endif %}
-        <li class="nav-item d-flex align-items-center ms-1">
-          <button type="button" class="tdx-theme-toggle" id="theme-toggle" aria-label="Switch to dark theme" title="Switch theme">&#9790;</button>
+    </ul>
+    <ul class="navbar-nav nav-tools ms-1">
+      {% if session.user_id %}
+        <li class="nav-item">
+          <a class="nav-link nav-icon {% if here.startswith('notifications.') %}active{% endif %}" href="{{ url_for('notifications.index') }}" title="Notifications"
+             aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0"/></svg>
+            {% if unread_notification_count %}<span class="badge text-bg-danger">{{ unread_notification_count }}</span>{% endif %}</a>
+        </li>
+      {% endif %}
+        <li class="nav-item">
+          <button type="button" class="tdx-theme-toggle" id="theme-toggle" aria-label="Switch to dark theme" title="Switch theme">
+            <svg class="icon moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4 8.3 8.3 0 1 0 20 14.6Z"/></svg>
+            <svg class="icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+          </button>
         </li>
     </ul>
-  </div>
 </nav>
+{# Good news hangs under the menu for a moment; warnings and errors stay in the page. #}
+{% set messages = get_flashed_messages(with_categories=true) %}
+<div class="toast-notes" role="status">
+  {% for category, message in messages if category in ('success', 'info') %}
+    <div class="toast-note glass alert-{{ category }}"><span class="sign"></span><span>{{ message }}</span>
+      <button type="button" aria-label="Close this message"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></div>
+  {% endfor %}
+</div>
+</header>
 <main class="container">
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% for category, message in messages %}
-      <div class="alert alert-{{ category }}">{{ message }}</div>
-    {% endfor %}
-  {% endwith %}
+  {% for category, message in messages if category not in ('success', 'info') %}
+    <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
+  {% endfor %}
   {% block content %}{% endblock %}
 </main>
+<div id="bee-guest" class="bee-guest" aria-hidden="true">{{ bee(feet=True, id="guest") }}</div>
+<dialog id="ask" class="ask" aria-labelledby="ask-title">
+  <form method="dialog">
+    <h2 id="ask-title"></h2>
+    <p></p>
+    <div class="answers"><button class="btn btn-secondary" value="no">Cancel</button><button class="btn btn-danger" value="yes"></button></div>
+  </form>
+</dialog>
+<script src="{{ url_for('static', filename='js/bee.js') }}"></script>
+<script src="{{ url_for('static', filename='js/messages.js') }}"></script>
 <script>
   /* Theme switch in the menu; the choice is kept in this browser. */
   (function () {
     var root = document.documentElement, btn = document.getElementById("theme-toggle");
     function show() {
       var dark = root.getAttribute("data-bs-theme") === "dark";
-      btn.innerHTML = dark ? "&#9728;" : "&#9790;";
       btn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
     }
     btn.addEventListener("click", function () {
@@ -93,6 +116,11 @@
     });
     show();
   })();
+  /* On a phone the menus scroll sideways: bring the current page into view. */
+  document.querySelectorAll(".nav-pages, .trip-sections .nav").forEach(function (menu) {
+    var here = menu.querySelector(".active");
+    if (here) { menu.scrollLeft += here.getBoundingClientRect().left - menu.getBoundingClientRect().left - (menu.clientWidth - here.offsetWidth) / 2; }
+  });
 </script>
 </body>
 </html>

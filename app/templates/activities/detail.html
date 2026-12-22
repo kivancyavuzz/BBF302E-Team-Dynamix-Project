@@ -23,7 +23,7 @@
     <a class="btn btn-outline-primary btn-sm" href="{{ url_for('activities.edit', activity_id=activity.activity_id) }}">Edit</a>
     {% set answered = counts.going + counts.maybe + counts.not_going %}
     <form method="post" action="{{ url_for('activities.delete', activity_id=activity.activity_id) }}"
-          onsubmit="return confirm('Delete “{{ activity.title|e }}”? {{ answered }} {{ 'member has' if answered == 1 else 'members have' }} answered it; their answers will be removed and those going or maybe will be notified. Linked reservations and expenses are kept.');">
+          data-confirm="Delete “{{ activity.title|e }}”? {{ answered }} {{ 'member has' if answered == 1 else 'members have' }} answered it; their answers will be removed and those going or maybe will be notified. Linked reservations and expenses are kept.">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
     </form>

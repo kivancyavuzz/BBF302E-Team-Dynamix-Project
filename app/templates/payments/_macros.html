@@ -17,7 +17,7 @@
    back, so an edit by the payer in the meantime is not confirmed unseen. #}
 {% macro answer_buttons(p, next='') %}
   {%- for action in ('confirm', 'reject') %}
-  <form class="d-inline" method="post" action="{{ url_for('payments.' ~ action, payment_id=p.payment_id) }}"{% if action == 'reject' %} onsubmit="return confirm('Reject this payment? It will not count in the balances.');"{% endif %}>
+  <form class="d-inline" method="post" action="{{ url_for('payments.' ~ action, payment_id=p.payment_id) }}"{% if action == 'reject' %} data-confirm="Reject this payment? It will not count in the balances."{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="seen_amount" value="{{ p.amount }}">
     <input type="hidden" name="seen_currency" value="{{ p.currency_code }}">

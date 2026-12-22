@@ -36,7 +36,7 @@
             <button class="btn btn-sm btn-outline-primary" type="submit">{{ 'Make regular user' if user.system_role == 'admin' else 'Make admin' }}</button>
           </form>
           {% if user.is_active %}
-            <form method="post" action="{{ url_for('admin.deactivate_user', user_id=user.user_id) }}" onsubmit="return confirm('Deactivate {{ user.full_name }}? Trips where they are the only organizer get a new organizer.');">
+            <form method="post" action="{{ url_for('admin.deactivate_user', user_id=user.user_id) }}" data-confirm="Deactivate {{ user.full_name }}? Trips where they are the only organizer get a new organizer.">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-outline-warning" type="submit">Deactivate</button>
             </form>
@@ -46,7 +46,7 @@
               <button class="btn btn-sm btn-outline-success" type="submit">Reactivate</button>
             </form>
           {% endif %}
-          <form method="post" action="{{ url_for('admin.delete_user', user_id=user.user_id) }}" onsubmit="return confirm('Delete this account permanently? Only accounts without trip data can be deleted.');">
+          <form method="post" action="{{ url_for('admin.delete_user', user_id=user.user_id) }}" data-confirm="Delete this account permanently? Only accounts without trip data can be deleted.">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
           </form>
@@ -58,7 +58,8 @@
 
   <div class="col-lg-7">
     <h2 class="h5">Trips</h2>
-    <table class="table table-sm table-striped bg-white">
+    <div class="card mb-3"><div class="table-responsive">
+    <table class="table mb-0">
       <thead><tr><th>Trip</th><th>Dates</th><th>Status</th><th>Role</th><th class="text-end">Organizers</th></tr></thead>
       <tbody>
       {% for t in trips %}
@@ -74,6 +75,7 @@
       {% endfor %}
       </tbody>
     </table>
+    </div></div>
   </div>
 </div>
 {% endblock %}

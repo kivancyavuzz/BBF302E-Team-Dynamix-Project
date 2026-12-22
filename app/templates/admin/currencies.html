@@ -7,7 +7,8 @@
 
 <div class="row g-4">
   <div class="col-lg-8">
-    <table class="table table-sm table-striped bg-white align-middle">
+    <div class="card mb-3"><div class="table-responsive">
+    <table class="table mb-0 align-middle">
       <thead><tr><th>Code</th><th>Name</th><th>Symbol</th><th class="text-end">Rate to TRY</th><th>Updated</th><th class="text-end">Used</th><th></th></tr></thead>
       <tbody>
       {% for c in currencies %}
@@ -19,7 +20,7 @@
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.edit_currency', code=c.currency_code) }}">Edit</a>
             {% if c.currency_code != 'TRY' %}
-            <form class="d-inline" method="post" action="{{ url_for('admin.delete_currency', code=c.currency_code) }}" onsubmit="return confirm('Delete {{ c.currency_code }}?');">
+            <form class="d-inline" method="post" action="{{ url_for('admin.delete_currency', code=c.currency_code) }}" data-confirm="Delete {{ c.currency_code }}?">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
             </form>
@@ -29,6 +30,7 @@
       {% endfor %}
       </tbody>
     </table>
+    </div></div>
     <p class="small text-muted">"Used" counts the users, trips, reservations, expenses and payments that refer to the currency. A used currency cannot be deleted.</p>
   </div>
 

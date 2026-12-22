@@ -28,3 +28,27 @@
     {% if errors[name] %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
   </div>
 {% endmacro %}
+
+{# The photo of the first city of the route that has one (app/covers.py). #}
+{% macro cover(cities) -%}
+  <img src="{{ url_for('static', filename=cover_photo(cities)) }}" alt="">
+{%- endmacro %}
+
+{# One menu for all pages of a trip, the same on each of them. #}
+{% macro trip_sections(trip, current) %}
+<nav class="card trip-sections" aria-label="Trip sections">
+  <ul class="nav nav-pills flex-nowrap overflow-auto text-nowrap">
+    {% for key, endpoint, label in [
+        ('overview', 'trips.detail', 'Overview'), ('plan', 'activities.plan', 'Daily plan'),
+        ('list', 'activities.trip_list', 'Activities'), ('reservations', 'activities.reservations', 'Reservations'),
+        ('expenses', 'expenses.trip_list', 'Expenses'), ('report', 'expenses.report', 'Spending reports'),
+        ('money', 'payments.trip', 'Balances & payments')] %}
+    <li class="nav-item"><a class="nav-link {% if key == current %}active{% endif %}" {% if key == current %}aria-current="page"{% endif %} href="{{ url_for(endpoint, trip_id=trip.trip_id) }}">{{ label }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endmacro %}
+
+{% macro phase_chip(phase) -%}
+  <span class="chip chip-{{ phase }} glass on-cover text-capitalize">{{ phase }}</span>
+{%- endmacro %}

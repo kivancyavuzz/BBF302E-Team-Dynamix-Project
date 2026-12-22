@@ -10,6 +10,7 @@ from .config import Config
 from . import db
 from .auth import csrf
 from . import errors
+from .covers import cover_photo
 
 
 def create_app(config_class=Config):
@@ -19,6 +20,7 @@ def create_app(config_class=Config):
     db.init_app(app)
     csrf.init_app(app)      # NFR-03: every POST must carry the session's CSRF token
     errors.init_app(app)    # NFR-07: error pages in the application layout
+    app.jinja_env.globals["cover_photo"] = cover_photo
 
     # One blueprint per module (NFR-08). Teammates add theirs here,
     # e.g. trips, activities, expenses, payments.

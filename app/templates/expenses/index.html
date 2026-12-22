@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "expenses/_macros.html" import money, split_badge %}
+{% from "trips/_macros.html" import trip_sections %}
 {% block title %}Expenses · {{ trip.name }}{% endblock %}
 {% block content %}
 {% set active = trip.status == 'active' %}
@@ -19,13 +20,13 @@
     <div class="text-muted">{{ trip.name }} · {{ trip.start_date.strftime('%d %b') }} – {{ trip.end_date.strftime('%d %b %Y') }} · base currency {{ trip.base_currency }}</div>
   </div>
   <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('expenses.report', trip_id=trip.trip_id) }}">Spending reports</a>
-    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('payments.trip', trip_id=trip.trip_id) }}">Balances &amp; payments</a>
     {% if active %}
       <a class="btn btn-primary btn-sm" href="{{ url_for('expenses.create', trip_id=trip.trip_id) }}">Add expense</a>
     {% endif %}
   </div>
 </div>
+
+{{ trip_sections(trip, 'expenses') }}
 
 {% if not active %}
   <div class="alert alert-secondary py-2">This trip is archived: its expenses can be viewed, but no longer added, edited or deleted.</div>

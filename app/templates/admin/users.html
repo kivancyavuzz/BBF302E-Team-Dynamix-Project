@@ -30,7 +30,8 @@
 </form>
 
 <p class="text-muted small">{{ total }} user{{ '' if total == 1 else 's' }} found.</p>
-<table class="table table-sm table-striped bg-white align-middle">
+<div class="card mb-3"><div class="table-responsive">
+<table class="table mb-0 align-middle">
   <thead><tr><th>ID</th><th>Name</th><th>E-mail</th><th>Role</th><th>Status</th><th class="text-end">Trips</th><th>Registered</th></tr></thead>
   <tbody>
   {% for u in users %}
@@ -48,6 +49,7 @@
   {% endfor %}
   </tbody>
 </table>
+</div></div>
 
 {% if pages > 1 %}
 <nav><ul class="pagination pagination-sm">

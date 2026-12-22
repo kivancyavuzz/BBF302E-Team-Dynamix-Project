@@ -10,7 +10,7 @@
       {% for k, v in filters.items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
       <button class="btn btn-outline-primary btn-sm" type="submit" {% if not unread_notification_count %}disabled{% endif %}>Mark all as read</button>
     </form>
-    <form method="post" action="{{ url_for('notifications.clear_read') }}" onsubmit="return confirm('Delete all read notifications?');">
+    <form method="post" action="{{ url_for('notifications.clear_read') }}" data-confirm="Delete all read notifications?">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-outline-danger btn-sm" type="submit">Delete read</button>
     </form>

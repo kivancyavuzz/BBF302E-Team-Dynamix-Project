@@ -239,10 +239,17 @@ users) show 25 rows per page. With the sample data every page loads in well unde
 inside their own box and the menu becomes one scrollable line, and every form
 shows each error next to its field. The interface speaks the user's language: no
 table names or requirement codes on the pages. One stylesheet
-(`app/static/css/theme.css`) gives every page the same travel palette with a light
-and a dark theme (the choice is kept in the browser; the first visit follows the
+(`app/static/css/theme.css`) gives every page the same look in a pearl white and a
+black theme (the choice is kept in the browser; the first visit follows the
 system setting), checked for WCAG AA text contrast; the daily plan is drawn as a
-route. Addresses that do not exist, a refused form and server errors show a page in
+route. A trip shows a picture of the first city on its route that has one. The
+pictures are AI-generated and are static files, not data: they are in
+`app/static/img/cities/`, named after the city, and `app/covers.py` picks the file;
+to add a city, add `<city>.webp` there. Success messages leave by themselves, errors
+stay, and every deletion asks first (`app/static/js/messages.js`). The bee
+(`app/static/js/bee.js`) is decoration: it can be picked up, is hidden from screen
+readers and does not move when the system asks for reduced motion.
+Addresses that do not exist, a refused form and server errors show a page in
 the same layout with a way back (`app/errors.py`).
 
 Constraint tests for activities, participants and reservations (all changes are rolled back):

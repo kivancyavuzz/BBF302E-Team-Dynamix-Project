@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "payments/_macros.html" import answer_buttons, money, balance_cell, status_badge, payment_fields %}
+{% from "trips/_macros.html" import trip_sections %}
 {% block title %}Money · {{ trip.name }}{% endblock %}
 {% block content %}
 {% set active = trip.status == 'active' %}
@@ -20,6 +21,8 @@
   </div>
   <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('payments.index') }}">My money in all trips</a>
 </div>
+
+{{ trip_sections(trip, 'money') }}
 {% if not active %}
   <div class="alert alert-secondary py-2">This trip is archived: its balances can be viewed, but payments can no longer be recorded or answered.</div>
 {% endif %}
@@ -137,7 +140,7 @@
                 {{ answer_buttons(p) }}
               {% elif p.payer_id == uid or organizer %}
                 <a class="btn btn-link btn-sm px-1" href="{{ url_for('payments.edit', payment_id=p.payment_id) }}">Edit</a>
-                <form class="d-inline" method="post" action="{{ url_for('payments.withdraw', payment_id=p.payment_id) }}" onsubmit="return confirm('Withdraw this payment?');">
+                <form class="d-inline" method="post" action="{{ url_for('payments.withdraw', payment_id=p.payment_id) }}" data-confirm="Withdraw this payment?">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Withdraw</button>
                 </form>

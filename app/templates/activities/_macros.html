@@ -26,7 +26,7 @@
 
 {# going / maybe / not going buttons (FR-12). next = list | plan | detail #}
 {% macro answer_buttons(activity_id, my_status, labels, next='detail', disabled=False) %}
-  <form class="d-inline-flex flex-wrap gap-1" method="post"
+  <form class="segmented" method="post"
         action="{{ url_for('activities.participation', activity_id=activity_id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="next" value="{{ next }}">
@@ -49,11 +49,8 @@
 {% endmacro %}
 
 {% macro trip_tabs(trip, current) %}
-  <ul class="nav nav-tabs mb-3 flex-nowrap overflow-auto text-nowrap">
-    <li class="nav-item"><a class="nav-link {% if current == 'list' %}active{% endif %}" href="{{ url_for('activities.trip_list', trip_id=trip.trip_id) }}">Activities</a></li>
-    <li class="nav-item"><a class="nav-link {% if current == 'plan' %}active{% endif %}" href="{{ url_for('activities.plan', trip_id=trip.trip_id) }}">Daily plan</a></li>
-    <li class="nav-item"><a class="nav-link {% if current == 'reservations' %}active{% endif %}" href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Reservations</a></li>
-  </ul>
+  {% from "trips/_macros.html" import trip_sections %}
+  {{ trip_sections(trip, current) }}
 {% endmacro %}
 
 {# Page links of a long list (NFR-06: 25 rows per page). The filters in

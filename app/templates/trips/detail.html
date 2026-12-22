@@ -1,76 +1,57 @@
 {% extends "base.html" %}
-{% from "trips/_macros.html" import phase_badge, role_badge, date_range %}
+{% from "trips/_macros.html" import cover, trip_sections, phase_chip, role_badge, date_range %}
 {% block title %}{{ trip.name }}{% endblock %}
 {% block content %}
 {% set organizer = trip.my_role == 'organizer' %}
 {% set active = trip.status == 'active' %}
-<nav aria-label="breadcrumb">
-  <ol class="breadcrumb small">
-    <li class="breadcrumb-item"><a href="{{ url_for('trips.index') }}">My trips</a></li>
-    <li class="breadcrumb-item active" aria-current="page">{{ trip.name }}</li>
-  </ol>
-</nav>
-
-<div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
-  <div>
-    <h1 class="h3 mb-1 d-flex align-items-center gap-2">{{ trip.name }} <span class="fs-6">{{ phase_badge(trip.phase) }}</span></h1>
-    <div class="text-muted">{{ date_range(trip.start_date, trip.end_date) }} · {{ trip.base_currency }} · you are {{ role_badge(trip.my_role) }}</div>
-    <div class="text-muted small mt-1">Local time of the trip: <strong>{{ trip.now_local.strftime('%a %d %b, %H:%M') }}</strong> ({{ trip.time_zone }})</div>
-  </div>
-  {% if organizer %}
-  <div class="d-flex flex-wrap gap-2">
-    {% if active %}
-      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('trips.edit', trip_id=trip.trip_id) }}">Edit trip</a>
-      <form method="post" action="{{ url_for('trips.archive', trip_id=trip.trip_id) }}" data-confirm="Archive this trip? It becomes read-only and its open invitations are cancelled.">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn btn-outline-secondary btn-sm" type="submit">Archive</button>
-      </form>
-    {% endif %}
-    {% if not trip.has_money %}
-      <form method="post" action="{{ url_for('trips.delete', trip_id=trip.trip_id) }}" data-confirm="Delete this trip with its stops, members and invitations? This cannot be undone.">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
-      </form>
-    {% else %}
-      <button class="btn btn-outline-danger btn-sm" type="button" disabled title="A trip with expenses or payments can only be archived (ON DELETE RESTRICT)">Delete</button>
+<section class="cover trip-hero">
+  {{ cover(stops|map(attribute='city')) }}
+  <div class="top">
+    <a class="crumb glass on-cover" href="{{ url_for('trips.index') }}"><span aria-hidden="true">&larr;</span> My trips</a>
+    {% if organizer %}
+    <div class="d-flex flex-wrap gap-2">
+      {% if active %}
+        <a class="btn btn-sm glass on-cover" href="{{ url_for('trips.edit', trip_id=trip.trip_id) }}">Edit trip</a>
+        <form method="post" action="{{ url_for('trips.archive', trip_id=trip.trip_id) }}" data-confirm="Archive this trip? It becomes read-only and its open invitations are cancelled.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm glass on-cover" type="submit">Archive</button>
+        </form>
+      {% endif %}
+      {% if not trip.has_money %}
+        <form method="post" action="{{ url_for('trips.delete', trip_id=trip.trip_id) }}" data-confirm="Delete this trip with its stops, members and invitations? This cannot be undone.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm glass on-cover" type="submit">Delete</button>
+        </form>
+      {% else %}
+        <button class="btn btn-sm glass on-cover" type="button" disabled title="A trip with expenses or payments cannot be deleted, only archived">Delete</button>
+      {% endif %}
+    </div>
     {% endif %}
   </div>
-  {% endif %}
-</div>
+  <div class="trip-panel glass on-cover" data-bee-seat>
+    <div>
+      {{ phase_chip(trip.phase) }}
+      <h1>{{ trip.name }}</h1>
+      <div class="sub">{{ date_range(trip.start_date, trip.end_date) }} · you are {{ 'an organizer' if organizer else 'a member' }}</div>
+      <div class="sub small mt-1">Local time of the trip: <strong>{{ trip.now_local.strftime('%a %d %b, %H:%M') }}</strong> ({{ trip.time_zone }})</div>
+    </div>
+    <dl class="trip-stats">
+      <div><dt>Members</dt><dd>{{ members|length }}</dd></div>
+      <div><dt>Stops</dt><dd>{{ stops|length }}</dd></div>
+      <div><dt><a href="{{ url_for('activities.trip_list', trip_id=trip.trip_id) }}">Activities</a></dt><dd>{{ trip.activities }}</dd></div>
+      <div><dt><a href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Spent in {{ trip.expenses }} expense{{ '' if trip.expenses == 1 else 's' }}</a></dt>
+        <dd>{{ '{:,.2f}'.format(trip.total_spent) }} <small>{{ trip.base_currency }}</small></dd></div>
+    </dl>
+  </div>
+</section>
 
 {# The pages of the other modules for this trip (FR-11 - FR-23). #}
-<nav class="trip-sections mb-3" aria-label="Trip sections">
-  <ul class="nav nav-pills flex-nowrap overflow-auto text-nowrap small">
-    <li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('trips.detail', trip_id=trip.trip_id) }}">Overview</a></li>
-    <li class="nav-item"><a class="nav-link" href="{{ url_for('activities.plan', trip_id=trip.trip_id) }}">Daily plan</a></li>
-    <li class="nav-item"><a class="nav-link" href="{{ url_for('activities.trip_list', trip_id=trip.trip_id) }}">Activities</a></li>
-    <li class="nav-item"><a class="nav-link" href="{{ url_for('activities.reservations', trip_id=trip.trip_id) }}">Reservations</a></li>
-    <li class="nav-item"><a class="nav-link" href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Expenses</a></li>
-    <li class="nav-item"><a class="nav-link" href="{{ url_for('expenses.report', trip_id=trip.trip_id) }}">Spending reports</a></li>
-    <li class="nav-item"><a class="nav-link" href="{{ url_for('payments.trip', trip_id=trip.trip_id) }}">Balances &amp; payments</a></li>
-  </ul>
-</nav>
+{{ trip_sections(trip, 'overview') }}
 
 {% if trip.description %}<p class="mb-3">{{ trip.description }}</p>{% endif %}
 {% if not active %}
   <div class="alert alert-secondary py-2">Archived on {{ trip.archived_at.strftime('%d %b %Y') }}. The trip is read-only.</div>
 {% endif %}
-
-<div class="row g-3 mb-4">
-  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted small">Members</div><div class="h5 mb-0">{{ members|length }}</div></div></div>
-  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted small">Stops</div><div class="h5 mb-0">{{ stops|length }}</div></div></div>
-  <div class="col-6 col-md-3">
-    <a class="card card-body py-2 text-decoration-none text-body" href="{{ url_for('activities.trip_list', trip_id=trip.trip_id) }}">
-      <div class="text-muted small">Activities</div><div class="h5 mb-0">{{ trip.activities }}</div>
-    </a>
-  </div>
-  <div class="col-6 col-md-3">
-    <a class="card card-body py-2 text-decoration-none text-body" href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">
-      <div class="text-muted small">Spent · {{ trip.expenses }} expense{{ '' if trip.expenses == 1 else 's' }}</div>
-      <div class="h5 mb-0">{{ '{:,.2f}'.format(trip.total_spent) }} <span class="small text-muted">{{ trip.base_currency }}</span></div>
-    </a>
-  </div>
-</div>
 
 {# ---------------------------------------------------------------- route #}
 <section id="route" class="mb-4">
@@ -252,11 +233,9 @@
 
 <p class="text-muted small">Created by {{ trip.created_by_name }} on {{ trip.created_at.strftime('%d %b %Y') }}. Times are shown in Istanbul time.</p>
 
-{# Confirmation texts live in data-confirm (HTML-escaped) instead of inline
-   JavaScript, so a city or a name with quotes can never become script. #}
 <script>
 // After a change the page opens at the changed section (#route, #members,
-// #invitations); its message is moved there, so it is not hidden at the top.
+// #invitations); a warning is moved there, so it is not hidden at the top.
 (function () {
   var section = location.hash && document.getElementById(location.hash.slice(1));
   var heading = section && section.querySelector('h2');
@@ -265,10 +244,5 @@
     .forEach(function (alert) { heading.after(alert); });
   section.scrollIntoView();
 })();
-document.querySelectorAll('form[data-confirm]').forEach(function (form) {
-  form.addEventListener('submit', function (event) {
-    if (!window.confirm(form.dataset.confirm)) { event.preventDefault(); }
-  });
-});
 </script>
 {% endblock %}

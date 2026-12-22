@@ -15,7 +15,8 @@
 <div class="row g-4 mb-4">
   <div class="col-lg-7">
     <h2 class="h5">Expenses per month in TRY</h2>
-    <table class="table table-sm table-striped bg-white">
+    <div class="card mb-3"><div class="table-responsive">
+    <table class="table mb-0">
       <thead><tr><th>Month</th><th class="text-end">Expenses</th><th class="text-end">Total (TRY)</th><th>Most used category</th></tr></thead>
       <tbody>
       {% for m in monthly %}
@@ -26,21 +27,27 @@
       {% endfor %}
       </tbody>
     </table>
+    </div></div>
   </div>
   <div class="col-lg-5">
     <h2 class="h5">Most used expense categories</h2>
-    <table class="table table-sm bg-white mb-4">
+    <div class="card mb-4"><div class="table-responsive">
+    <table class="table mb-0">
       <tbody>{% for c in top_categories %}<tr><td>{{ c.name }}</td><td class="text-end">{{ c.times_used }}</td></tr>{% endfor %}</tbody>
     </table>
+    </div></div>
     <h2 class="h5">Most used activity types</h2>
-    <table class="table table-sm bg-white">
+    <div class="card mb-3"><div class="table-responsive">
+    <table class="table mb-0">
       <tbody>{% for t in top_types %}<tr><td>{{ t.name }}</td><td class="text-end">{{ t.times_used }}</td></tr>{% endfor %}</tbody>
     </table>
+    </div></div>
   </div>
 </div>
 
 <h2 class="h5">Active users without any trip or pending invitation</h2>
-<table class="table table-sm table-striped bg-white">
+<div class="card mb-3"><div class="table-responsive">
+<table class="table mb-0">
   <thead><tr><th>ID</th><th>Name</th><th>E-mail</th><th>Registered</th></tr></thead>
   <tbody>
   {% for u in unused_accounts %}
@@ -50,4 +57,5 @@
   {% endfor %}
   </tbody>
 </table>
+</div></div>
 {% endblock %}

@@ -97,7 +97,7 @@
             <button class="btn btn-outline-secondary btn-sm" type="submit" {% if not p.can_remind %}disabled title="Possible after 3 days, once a day"{% endif %}>Remind</button>
           </form>
           <a class="btn btn-link btn-sm px-1" href="{{ url_for('payments.edit', payment_id=p.payment_id) }}">Edit</a>
-          <form class="d-inline" method="post" action="{{ url_for('payments.withdraw', payment_id=p.payment_id) }}" onsubmit="return confirm('Withdraw this payment?');">
+          <form class="d-inline" method="post" action="{{ url_for('payments.withdraw', payment_id=p.payment_id) }}" data-confirm="Withdraw this payment?">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="next" value="{{ url_for('payments.index') }}#sent">
             <button class="btn btn-link btn-sm px-1 text-danger" type="submit">Withdraw</button>
