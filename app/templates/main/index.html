@@ -1,30 +1,65 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">Group Travel Expense &amp; Activity Planner</h1>
-
-<div class="card mb-4">
-  <div class="card-body">
-    <h2 class="h5">Database connection</h2>
-    <p class="mb-0">
-      Connected to <strong>{{ db_info.name }}</strong> on PostgreSQL {{ db_info.version }}:
-      {{ db_info.users }} users, {{ db_info.trips }} trips, {{ db_info.activities }} activities.
+<div class="row align-items-center g-5 py-4 tdx-hero">
+  <div class="col-lg-6">
+    <h1 class="mb-3">Plan the trip together. Settle up without the awkward maths.</h1>
+    <p class="lead text-muted mb-4">
+      Keep the route, the daily plan, the bookings and every shared cost in one place.
+      See who owes whom, and let each payment be confirmed by the person who got it.
     </p>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Create an account</a>
+      <a class="btn btn-outline-primary btn-lg" href="{{ url_for('auth.login') }}">Log in</a>
+    </div>
+    {% if stats and stats.trips %}
+      <p class="small text-muted mt-3 mb-0">
+        {{ "{:,}".format(stats.trips) }} trips, {{ "{:,}".format(stats.activities) }} activities and
+        {{ "{:,}".format(stats.expenses) }} shared expenses planned so far.
+      </p>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card p-3 p-md-4">
+      <svg class="tdx-route w-100" viewBox="0 0 520 210" role="img"
+           aria-label="A trip from Istanbul to Rome to Paris drawn as a dashed flight path">
+        <path d="M40 160 C 150 40, 230 40, 260 110 S 400 190, 480 60"
+              fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="7 8" stroke-linecap="round"/>
+        <g>
+          <circle cx="40" cy="160" r="9" fill="currentColor"/>
+          <circle cx="260" cy="110" r="9" fill="var(--tdx-surface)" stroke="var(--tdx-accent)" stroke-width="4"/>
+          <circle cx="480" cy="60" r="9" fill="currentColor"/>
+        </g>
+        <text class="city" x="28" y="190">Istanbul</text>
+        <text class="time" x="28" y="204">Fri 12 Mar · 07:45</text>
+        <text class="city" x="244" y="138" text-anchor="end">Rome</text>
+        <text class="time" x="244" y="152" text-anchor="end">2 nights · 3 bookings</text>
+        <text class="city" x="466" y="36" text-anchor="end">Paris</text>
+        <text class="time" x="466" y="22" text-anchor="end">Mon 15 Mar · 19:30</text>
+        <g transform="translate(390 140) rotate(-40)">
+          <text x="0" y="0" font-size="22" fill="var(--tdx-accent)">&#9992;</text>
+        </g>
+      </svg>
+      <div class="row g-3 mt-1 small">
+        <div class="col-sm-6">
+          <div class="fw-bold">Daily plan</div>
+          <div class="text-muted">Activities and bookings day by day, in local time, with a warning when two plans clash.</div>
+        </div>
+        <div class="col-sm-6">
+          <div class="fw-bold">Shared expenses</div>
+          <div class="text-muted">Split equally, by amount or by percentage, in any currency.</div>
+        </div>
+        <div class="col-sm-6">
+          <div class="fw-bold">Route and members</div>
+          <div class="text-muted">Add the cities you visit and invite your friends.</div>
+        </div>
+        <div class="col-sm-6">
+          <div class="fw-bold">Settle up</div>
+          <div class="text-muted">The fewest payments that settle the trip, each confirmed by its receiver.</div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
-
-<h2 class="h5">Currencies</h2>
-<table class="table table-sm table-striped bg-white">
-  <thead><tr><th>Code</th><th>Name</th><th>Symbol</th><th class="text-end">Rate to TRY</th><th>Updated</th></tr></thead>
-  <tbody>
-  {% for c in currencies %}
-    <tr>
-      <td>{{ c.currency_code }}</td><td>{{ c.name }}</td><td>{{ c.symbol }}</td>
-      <td class="text-end">{{ c.rate_to_try }}</td><td>{{ c.updated_at.strftime('%Y-%m-%d') }}</td>
-    </tr>
-  {% else %}
-    <tr><td colspan="5">No currencies yet. Load sql/data/01_kivanc_users_and_reference.sql.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
 {% endblock %}

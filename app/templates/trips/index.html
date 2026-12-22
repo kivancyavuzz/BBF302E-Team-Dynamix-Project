@@ -62,7 +62,7 @@
   </div>
   {% endfor %}
 </div>
-<p class="text-muted small mt-3">{{ trips|length }} trip{{ 's' if trips|length != 1 }} · phases are decided on each trip's local calendar (Q-08).</p>
+<p class="text-muted small mt-3">{{ trips|length }} trip{{ 's' if trips|length != 1 }} · “Upcoming”, “ongoing” and “past” follow each trip’s local date.</p>
 {% elif filters.city or filters.phase or filters['from'] or filters.to %}
   <div class="card card-body text-center text-muted">No trip matches these filters.</div>
 {% else %}

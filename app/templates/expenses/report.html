@@ -14,7 +14,7 @@
 <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
   <div>
     <h1 class="h3 mb-1">Spending reports</h1>
-    <div class="text-muted">{{ trip.name }} · all amounts in {{ trip.base_currency }} using the rate stored on each expense (NFR-10)</div>
+    <div class="text-muted">{{ trip.name }} · all amounts in {{ trip.base_currency }} at the exchange rate of the day each expense was recorded</div>
   </div>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Expenses list</a>
@@ -48,7 +48,7 @@
 {% else %}
 {# -------------------------------------------------------------- Q-03 #}
 <section id="by-category" class="mb-4">
-  <h2 class="h5">Spending by category <span class="text-muted small fw-normal">(FR-20, Q-03)</span></h2>
+  <h2 class="h5">Spending by category</h2>
   <div class="card">
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
@@ -82,7 +82,7 @@
 
 {# -------------------------------------------------------------- Q-04 #}
 <section id="by-day" class="mb-4">
-  <h2 class="h5">Daily spending with running total <span class="text-muted small fw-normal">(FR-20, Q-04)</span></h2>
+  <h2 class="h5">Daily spending with running total</h2>
   <div class="card">
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
@@ -111,7 +111,7 @@
 
 {# -------------------------------------------------- My spending vs average #}
 <section id="mine" class="mb-4">
-  <h2 class="h5">Your spending per category compared with the trip average <span class="text-muted small fw-normal">(FR-20)</span></h2>
+  <h2 class="h5">Your spending per category compared with the trip average</h2>
   <div class="card">
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
@@ -136,7 +136,7 @@
       </tbody>
     </table>
     </div>
-    <div class="card-footer small text-muted">Your share is what you consumed across all expenses (from <code>expense_shares</code>), not what you paid upfront.</div>
+    <div class="card-footer small text-muted">Your share is your part of the expenses you took part in, not what you paid upfront.</div>
   </div>
 </section>
 {% endif %}

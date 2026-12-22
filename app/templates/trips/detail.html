@@ -172,7 +172,7 @@
                 <button class="btn btn-link btn-sm px-1" type="submit">Make member</button>
               {% else %}
                 <button class="btn btn-link btn-sm px-1" type="button" disabled
-                        title="A trip always needs at least one organizer (Q-09)">Make member</button>
+                        title="A trip always needs at least one organizer">Make member</button>
               {% endif %}
             </form>
             {% if m.user_id != session.user_id %}
@@ -191,7 +191,7 @@
     {% if active %}
     <div class="card-body border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
       <span class="small text-muted">
-        {% if i_am_sole %}You are the only organizer: make another member an organizer before you leave (Q-09).
+        {% if i_am_sole %}You are the only organizer: make another member an organizer before you leave.
         {% else %}You can leave when your balance is 0.00.{% endif %}
       </span>
       <form method="post" action="{{ url_for('trips.leave', trip_id=trip.trip_id) }}" data-confirm="Leave this trip?">

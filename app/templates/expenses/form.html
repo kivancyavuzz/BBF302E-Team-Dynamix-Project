@@ -84,7 +84,7 @@
       <hr class="my-4">
 
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-        <h2 class="h6 mb-0">How should it be split? <span class="text-muted fw-normal">(FR-17)</span></h2>
+        <h2 class="h6 mb-0">How should it be split?</h2>
         <div class="btn-group btn-group-sm" role="group" aria-label="Split method">
           {% for key, label in split_methods.items() %}
             <input type="radio" class="btn-check" name="split_method" id="split_{{ key }}" value="{{ key }}" autocomplete="off" {% if form.split_method == key %}checked{% endif %}>
@@ -133,11 +133,11 @@
 
       <p class="small text-muted mt-3 mb-2">
         {% if expense %}
-          Saving replaces the shares in one transaction (NFR-04) and notifies all affected participants.
-          The stored exchange rate is kept unless you change the currency (NFR-10).
+          Saving updates everyone’s share and lets the participants know.
+          The exchange rate stays the same unless you change the currency.
         {% else %}
-          The expense, its shares and the sum check run in one transaction (NFR-04); other participants are notified.
-          An expense in another currency is converted to {{ trip.base_currency }} with today's rate (NFR-10).
+          Everyone’s share is saved together with the expense, and the other participants are notified.
+          An expense in another currency is converted to {{ trip.base_currency }} with today’s exchange rate.
         {% endif %}
       </p>
 

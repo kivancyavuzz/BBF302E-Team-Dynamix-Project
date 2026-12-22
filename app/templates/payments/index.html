@@ -7,7 +7,7 @@
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-lg-4">
     <div class="card card-body py-2">
-      <div class="text-muted small">Total over all trips ({{ currency }}, Q-12)</div>
+      <div class="text-muted small">Total over all trips ({{ currency }})</div>
       <div class="h4 mb-0">{{ balance_cell(total, currency) }}</div>
       <div class="small text-muted">{% if total > 0 %}the others owe you{% elif total < 0 %}you owe the others{% else %}you are settled up{% endif %} · in your preferred currency (<a href="{{ url_for('account.profile') }}">change</a>)</div>
     </div>

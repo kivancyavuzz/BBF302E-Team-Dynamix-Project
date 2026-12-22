@@ -31,7 +31,7 @@
           <p class="small text-muted">A positive balance means the others owe you, a negative one means you owe them.</p>
         {% endif %}
         {% if sole %}
-          <h2 class="h6">Trips where you are the only organizer (Q-09)</h2>
+          <h2 class="h6">Trips where you are the only organizer</h2>
           <ul class="mb-0">
             {% for t in sole %}<li><a href="{{ url_for('trips.detail', trip_id=t.trip_id) }}#members">{{ t.name }}</a></li>{% endfor %}
           </ul>

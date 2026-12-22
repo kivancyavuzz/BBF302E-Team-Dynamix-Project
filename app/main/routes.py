@@ -1,6 +1,6 @@
-"""Home page: shows that Flask is connected to PostgreSQL and runs raw SQL."""
+"""Home page: a short introduction for visitors; logged-in users go to their trips."""
 
-from flask import Blueprint, render_template
+from flask import Blueprint, redirect, render_template, session, url_for
 
 from ..db import query
 
@@ -9,17 +9,13 @@ bp = Blueprint("main", __name__)
 
 @bp.route("/")
 def index():
-    # Raw SQL through Flask: database version, table sizes and the currency list.
-    db_info = query(
-        "SELECT current_database() AS name, "
-        "       split_part(version(), ' ', 2) AS version, "
-        "       (SELECT COUNT(*) FROM users) AS users, "
-        "       (SELECT COUNT(*) FROM trips) AS trips, "
-        "       (SELECT COUNT(*) FROM activities) AS activities",
+    if session.get("user_id"):
+        return redirect(url_for("trips.index"))
+    # Raw SQL through Flask: a few numbers about what the planner holds.
+    stats = query(
+        "SELECT (SELECT COUNT(*) FROM trips) AS trips, "
+        "       (SELECT COUNT(*) FROM activities) AS activities, "
+        "       (SELECT COUNT(*) FROM expenses) AS expenses",
         one=True,
     )
-    currencies = query(
-        "SELECT currency_code, name, symbol, rate_to_try, updated_at "
-        "FROM currencies ORDER BY currency_code"
-    )
-    return render_template("main/index.html", db_info=db_info, currencies=currencies)
+    return render_template("main/index.html", stats=stats)

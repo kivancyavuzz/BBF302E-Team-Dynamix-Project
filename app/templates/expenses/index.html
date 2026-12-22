@@ -140,7 +140,7 @@
 </nav>
 {% endif %}
 
-<p class="small text-muted mt-2">Every amount in {{ trip.base_currency }} uses the exchange rate stored when the expense was recorded (NFR-10).</p>
+<p class="small text-muted mt-2">Every amount in {{ trip.base_currency }} uses the exchange rate of the day the expense was recorded.</p>
 {% elif has_filters %}
   <div class="card card-body text-center text-muted">No expense matches these filters. <a href="{{ url_for('expenses.trip_list', trip_id=trip.trip_id) }}">Clear filters</a>.</div>
 {% else %}
