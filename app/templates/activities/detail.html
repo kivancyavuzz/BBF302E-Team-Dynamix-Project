@@ -23,7 +23,7 @@
     <a class="btn btn-outline-primary btn-sm" href="{{ url_for('activities.edit', activity_id=activity.activity_id) }}">Edit</a>
     {% set answered = counts.going + counts.maybe + counts.not_going %}
     <form method="post" action="{{ url_for('activities.delete', activity_id=activity.activity_id) }}"
-          onsubmit="return confirm('Delete “{{ activity.title|e }}”? {{ answered }} member(s) have answered it; their answers will be removed and those going or maybe will be notified. Linked reservations and expenses are kept.');">
+          onsubmit="return confirm('Delete “{{ activity.title|e }}”? {{ answered }} {{ 'member has' if answered == 1 else 'members have' }} answered it; their answers will be removed and those going or maybe will be notified. Linked reservations and expenses are kept.');">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
     </form>
@@ -78,7 +78,7 @@
   <div class="col-lg-5">
     <div class="card mb-3">
       <ul class="list-group list-group-flush">
-        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Estimated cost</span><span>{% if activity.est_cost_per_person is not none %}{{ money(activity.est_cost_per_person, activity.base_currency) }} per person{% else %}–{% endif %}</span></li>
+        <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Estimated cost</span><span>{% if activity.est_cost_per_person is none %}–{% elif activity.est_cost_per_person == 0 %}Free{% else %}{{ money(activity.est_cost_per_person, activity.base_currency) }} per person{% endif %}</span></li>
         <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Added by</span><span>{{ activity.created_by_name }}</span></li>
         <li class="list-group-item d-flex justify-content-between"><span class="text-muted">Added on</span><span>{{ activity.created_at.strftime('%d %b %Y') }}</span></li>
       </ul>

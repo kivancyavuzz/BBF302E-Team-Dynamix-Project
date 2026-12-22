@@ -29,7 +29,7 @@
 {# ------------------------------------------------------- Q-05 overlaps #}
 {% if overlaps %}
 <div class="alert alert-warning">
-  <strong>Time clash{{ 'es' if overlaps|length > 1 else '' }} in your plan</strong> (Q-05) — you are going or maybe going to activities at the same time:
+  <strong>Time clash{{ 'es' if overlaps|length > 1 else '' }} in your plan</strong> — you said going or maybe to activities at the same time:
   <ul class="mb-0 mt-1">
   {% for o in overlaps %}
     <li>{{ o.activity_date.strftime('%a %d %b') }}:
@@ -42,14 +42,14 @@
 
 {% for day, items in days %}
   <div class="d-flex align-items-baseline gap-2 mt-4 mb-2">
-    <h2 class="h6 text-uppercase mb-0 {% if day == today %}text-primary{% else %}text-muted{% endif %}">{{ day.strftime('%A, %d %B') }}</h2>
+    <h2 class="plan-day mb-0 {% if day == today %}text-primary{% endif %}">{{ day.strftime('%A %d %B') }}</h2>
     {% if day == today %}<span class="badge text-bg-primary">Today</span>{% endif %}
   </div>
   <div class="card mb-2">
-    <ul class="list-group list-group-flush">
+    <ul class="list-group list-group-flush itinerary">
     {% for i in items %}
       {% set clash = i.kind == 'activity' and i.item_id in clashing %}
-      <li class="list-group-item {% if clash %}list-group-item-warning{% endif %}" id="item-{{ i.kind }}-{{ i.item_id }}">
+      <li class="list-group-item stop {{ 'stop-activity' if i.kind == 'activity' else 'stop-booking' }} {% if clash %}list-group-item-warning{% endif %}" id="item-{{ i.kind }}-{{ i.item_id }}">
         <div class="d-flex flex-wrap gap-3">
           <div class="text-nowrap fw-semibold" style="min-width: 6.5rem">{{ time_range(i.start_time, i.end_time) }}</div>
           <div class="me-auto">
@@ -75,5 +75,5 @@
   <div class="card card-body text-center text-muted py-5">Nothing planned yet. Add an activity or a reservation to build the daily plan.</div>
 {% endfor %}
 
-<p class="small text-muted mt-3">The plan shows the activities and the reservations that are not cancelled, in time order (UNION ALL of both tables).</p>
+<p class="small text-muted mt-3">Activities and bookings of the trip, day by day. Cancelled bookings are left out.</p>
 {% endblock %}

@@ -288,7 +288,7 @@ def steps():
     # -- FR-11: delete; CASCADE for answers, SET NULL for the reservation and the expense
     sent = db("SELECT COUNT(*) FROM notifications WHERE notif_type = 'activity_deleted'")
     r = demo.post(f"/activities/{aid}/delete", follow=True)
-    check("deleted with 2 participation record(s)" in text(r), "the message counts the removed answers")
+    check("Its 2 answers were removed" in text(r), "the message counts the removed answers")
     check(db("SELECT COUNT(*) FROM activity_participants WHERE activity_id = %s", (aid,)) == 0,
           "the answers were removed (CASCADE)")
     check(db("SELECT activity_id IS NULL AND trip_id = %s FROM reservations WHERE reservation_id = %s",

@@ -28,7 +28,7 @@
 {# ------------------------------------------------------------ Q-07 #}
 {% if waiting and active %}
 <div class="card border-warning mb-3">
-  <div class="card-header bg-warning-subtle"><strong>Waiting to become an expense</strong> <span class="small text-muted">— upcoming, not cancelled and not yet in the shared expenses (Q-07)</span></div>
+  <div class="card-header bg-warning-subtle"><strong>Waiting to become an expense</strong> <span class="small text-muted">— upcoming bookings whose cost is not shared yet</span></div>
   <ul class="list-group list-group-flush">
     {% for w in waiting %}
       <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">

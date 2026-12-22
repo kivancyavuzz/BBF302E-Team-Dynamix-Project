@@ -67,6 +67,13 @@ def _int(value):
     return number if number is None or INT_MIN <= number <= INT_MAX else None
 
 
+def _count(n, word, one=None):
+    """“1 answer”, “3 answers” for the messages; with one="the": “the answer”."""
+    if n == 1 and one:
+        return f"{one} {word}"
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
 def _page():
     """Page number from ?page=, at least 1."""
     page = _int(request.args.get("page"))
@@ -352,12 +359,17 @@ def delete(activity_id):
         return redirect(url_for("activities.detail", activity_id=activity_id))
     kept = []
     if locked["reservations"]:
-        kept.append(f"{locked['reservations']} reservation(s)")
+        kept.append(_count(locked["reservations"], "linked reservation", "the"))
     if locked["expenses"]:
-        kept.append(f"{locked['expenses']} expense(s)")
-    extra = f" The linked {' and '.join(kept)} were kept." if kept else ""
-    flash(f"“{locked['title']}” deleted with {locked['answers']} participation record(s); "
-          f"{notified} member(s) notified.{extra}", "success")
+        kept.append(_count(locked["expenses"], "linked expense", "the"))
+    linked = locked["reservations"] + locked["expenses"]
+    extra = f" {' and '.join(kept)} {'was' if linked == 1 else 'were'} kept." if kept else ""
+    extra = extra[:2].upper() + extra[2:]
+    answers = locked["answers"]
+    removed = (f" Its {_count(answers, 'answer')} {'was' if answers == 1 else 'were'} removed."
+               if answers else "")
+    told = f" {_count(notified, 'member')} {'was' if notified == 1 else 'were'} notified." if notified else ""
+    flash(f"“{locked['title']}” was deleted.{removed}{told}{extra}", "success")
     return redirect(url_for("activities.trip_list", trip_id=locked["trip_id"]))
 
 
@@ -687,7 +699,7 @@ def to_expense(reservation_id):
                                           "meantime. Nothing was saved.")
             else:
                 flash(f"Expense of {row['amount']} {row['currency_code']} recorded from the "
-                      f"reservation and split equally between {len(shares)} member(s).", "success")
+                      f"reservation and split equally between {_count(len(shares), 'member')}.", "success")
                 return redirect(url_for("expenses.detail", expense_id=row["expense_id"]))
         flash("The expense was not saved. Check the form below.", "danger")
     else:

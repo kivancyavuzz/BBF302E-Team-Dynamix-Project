@@ -31,7 +31,7 @@
 {% if popular %}
 <div class="card mb-3">
   <div class="card-body py-2">
-    <div class="small text-muted mb-1">Most popular (at least half of the members are going, Q-06)</div>
+    <div class="small text-muted mb-1">Most popular — at least half of the group is going</div>
     <div class="d-flex flex-wrap gap-2">
       {% for p in popular %}
         <a class="badge rounded-pill text-bg-light border text-decoration-none fw-normal fs-6" href="{{ url_for('activities.detail', activity_id=p.activity_id) }}">
@@ -63,7 +63,7 @@
 </form>
 
 {% for day, items in days %}
-  <h2 class="h6 text-muted text-uppercase mt-4 mb-2">{{ day.strftime('%A, %d %B') }}</h2>
+  <h2 class="plan-day mt-4 mb-2">{{ day.strftime('%A %d %B') }}</h2>
   <div class="card mb-2">
     <ul class="list-group list-group-flush">
     {% for a in items %}
@@ -74,7 +74,7 @@
             <a class="fw-semibold text-decoration-none" href="{{ url_for('activities.detail', activity_id=a.activity_id) }}">{{ a.title }}</a>
             <div class="small text-muted">
               {% if a.location %}{{ a.location }} · {% endif %}
-              {% if a.est_cost_per_person is not none %}{{ money(a.est_cost_per_person) }} {{ trip.base_currency }} per person · {% endif %}
+              {% if a.est_cost_per_person is not none %}{% if a.est_cost_per_person == 0 %}Free · {% else %}{{ money(a.est_cost_per_person) }} {{ trip.base_currency }} per person · {% endif %}{% endif %}
               by {{ a.created_by_name }}{% if a.reservations %} · {{ a.reservations }} reservation{{ '' if a.reservations == 1 else 's' }}{% endif %}
             </div>
           </div>
